@@ -328,7 +328,7 @@ proc printHelp*() =
   echo label("Scripting:")
   cmdHelp("run <script.js> [args]", "run a .js file (script args pass through verbatim)")
   cmdHelp("test [file] [...]", "run tests/**/*.test.js (or the given file)")
-  cmdHelp("build <input.nim> <output>", "compile a native addon (.addon)")
+  cmdHelp("build [input.nim [output]]", "compile a native addon (.addon)")
   flagHelp("--release", "optimized build (-d:release)")
   echo ""
   echo label("Standard library:")

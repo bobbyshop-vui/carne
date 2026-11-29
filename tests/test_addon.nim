@@ -91,6 +91,19 @@ test "addon loads through a script-relative require":
     "require('./hello" & addonExt & "').hello('rel');\n")
   check runFile(dir / "main.js") == "10;Hello, rel!"
 
+test "extensionless require resolves the platform addon":
+  let dir = getTempDir() / "carne_addon_tag_test"
+  if dirExists(dir):
+    removeDir(dir)
+  createDir(dir)
+  defer: removeDir(dir)
+  copyFile(buildFixture("addon_hello"),
+    dir / ("hello." & addonbuild.platformTag() & ".addon"))
+  writeFile(dir / "main.js",
+    "require('./hello').add(20, 22) + ';' +\n" &
+    "require('./hello').hello('tag');\n")
+  check runFile(dir / "main.js") == "42;Hello, tag!"
+
 test "native boundary throws TypeError and honors defaults":
   let home = freshHome()
   defer: removeDir(home)
@@ -147,6 +160,25 @@ test "addon with wrong carne major throws":
     fail()
   except CarneError as e:
     check "major mismatch" in e.msg
+
+test "addon file names carry the platform tag":
+  let tag = addonbuild.platformTag()
+  check tag in ["macos-arm64", "macos-x86_64", "linux-x86_64",
+    "linux-arm64"]
+  check addonbuild.defaultAddonOutput("native" / "foo.nim") ==
+    "native" / ("foo." & tag & ".addon")
+
+test "carne build discovers the project from its root":
+  let dir = getTempDir() / "carne_build_discover_test"
+  if dirExists(dir):
+    removeDir(dir)
+  createDir(dir / "native")
+  defer: removeDir(dir)
+  writeFile(dir / "thing.nimble", "version = \"0.1.0\"\n")
+  writeFile(dir / "native" / "thing.nim", "discard\n")
+  check addonbuild.discoverAddonInput(dir) ==
+    dir / "native" / "thing.nim"
+  check addonbuild.discoverAddonInput(getTempDir()) == ""
 
 test "carne build compiles an addon":
   let dir = getTempDir() / "carne_build_cmd_test"
@@ -241,8 +273,11 @@ test "gen addon scaffolds a project":
   check "srcDir        = \"native\"" in readFile(dir / "hello" / "hello.nimble")
   check "newAddon(\"hello\", \"0.1.0\")" in
     readFile(dir / "hello" / "native" / "hello.nim")
-  check "require(\"./native/hello.addon\")" in
+  check "./native/hello.macos-arm64.addon" notin
     readFile(dir / "hello" / "index.js")
+  check "require(\"./native/hello\")" in
+    readFile(dir / "hello" / "index.js")
+  check "carne build" in readFile(dir / "hello" / "native" / "build.sh")
   # Scalar checks live at the native boundary: no manual guards.
   check "typeof" notin readFile(dir / "hello" / "index.js")
   # Refuses a non-empty target.

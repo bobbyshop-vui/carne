@@ -199,16 +199,17 @@ proc requireRelative(ctx: JSContextRef; rt: Runtime; spec: string;
     exception: ptr JSValueRef): JSValueRef =
   ## Resolves `./x` against the requiring file's directory. Cache key is
   ## the absolute path so different spellings share one instance. Native
-  ## addons (`.addon` canonical, `.so`/`.dylib`/`.node` also accepted;
-  ## exact name or an extension probe) load through the addon loader —
-  ## from package files and top-level scripts alike — with symlink
-  ## escapes failing closed.
+  ## addons (explicit path, `<name>.<os>-<arch>.addon`, `.addon`
+  ## canonical, `.so`/`.dylib`/`.node` also accepted) load through the
+  ## addon loader — from package files and top-level scripts alike —
+  ## with symlink escapes failing closed.
   if rt.moduleStack.len == 0:
     throwError(ctx, "require: relative import \"" & spec &
       "\" outside a package (only pkg files can use ./...)", exception)
     return nil
   let joined = normalizedPath(rt.moduleStack[^1] / spec)
-  for cand in [joined, joined & ".addon", joined & ".node"]:
+  for cand in [joined, joined & "." & hostPlatformTag() & ".addon",
+      joined & ".addon", joined & ".node"]:
     if isAddonPath(cand) and fileExists(cand):
       if not insideDir(rt.moduleStack[^1], cand):
         throwError(ctx, "require: cannot find \"" & spec & "\"",

@@ -43,9 +43,12 @@ proc indexTemplate(name: string): string =
   ## JS wrapper: scalar type checking lives at the native boundary
   ## (wrong types throw TypeError from Nim), so the wrapper only
   ## handles JS-side concerns: adapting shapes and composing behavior.
+  ## The loader resolves `./native/<name>` to the platform prebuilt
+  ## (`native/<name>.<os>-<arch>.addon`); `os.platform()`/`os.arch()`
+  ## report the same tags for diagnostics.
   result = "// " & name & " — JS wrapper around the native addon.\n"
   result.add("// Build it first: ./native/build.sh.\n")
-  result.add("const native = require(\"./native/" & name & ".addon\");\n")
+  result.add("const native = require(\"./native/" & name & "\");\n")
   result.add("\n")
   result.add("const { hello, add } = native;\n")
   result.add("\n")
@@ -91,11 +94,12 @@ proc nimbleTemplate(name: string): string =
 
 proc buildScriptTemplate(name: string): string =
   result = "#!/bin/sh\n"
-  result.add("# Builds the native addon (carne resolves as a Nim package\n")
+  result.add("# Builds the native addon (run at the package root; output\n")
+  result.add("# lands in native/" & name & ".<os>-<arch>.addon).\n")
+  result.add("# carne resolves as a Nim package\n")
   result.add("# via nimble or clue; CARNE_SRC overrides with a checkout).\n")
   result.add("set -e\n")
-  result.add("HERE=\"$(dirname \"$0\")\"\n")
-  result.add("carne build \"$HERE/" & name & ".nim\" \"$HERE/" & name & ".addon\"\n")
+  result.add("cd \"$(dirname \"$0\")/..\" && carne build\n")
 
 proc readmeTemplate(name: string): string =
   result = "# " & name & "\n"

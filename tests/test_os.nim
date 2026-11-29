@@ -268,6 +268,12 @@ test "os cpuCount is at least one":
   check runCode(
     "Number.isInteger(require('std/os').cpuCount())") == "true"
 
+test "os platform and arch match the addon tags":
+  check runCode(
+    "['macos','linux'].includes(require('std/os').platform())") == "true"
+  check runCode(
+    "['arm64','x86_64'].includes(require('std/os').arch())") == "true"
+
 test "os exec captures code and output":
   check runCode(
     "JSON.stringify(require('std/os').exec('echo hi').output.trim())") ==

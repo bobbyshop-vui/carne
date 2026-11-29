@@ -68,7 +68,7 @@ usage: carne <command> [args] [options]
 Scripting:
   run <script.js> [args]    run a .js file (script args pass through verbatim)
   test [file] [...]         run tests/**/*.test.js (or the given file)
-  build <input.nim> <output>  compile a native addon (.addon)
+  build [input.nim [output]]  compile a native addon (.addon)
     --release               optimized build (-d:release)
 
 Standard library:
@@ -231,14 +231,16 @@ newAddon("hello", "0.1.0"):
 ```js
 // index.js — the wrapper: scalar type checking lives at the native
 // boundary (wrong types throw TypeError), so it only adapts shapes
-// and composes behavior.
-const native = require("./native/hello.addon");
+// and composes behavior. The loader resolves ./native/hello to the
+// platform prebuilt (native/hello.<os>-<arch>.addon);
+// os.platform()/os.arch() report the same tags.
+const native = require("./native/hello");
 module.exports = { hello: native.hello };
 ```
 
 ```sh
 carne gen addon hello   # scaffold a wrapper package
-carne build native/hello.nim native/hello.addon
+carne build             # at the package root (native/hello.<os>-<arch>.addon)
 ```
 
 Building requires carne as a Nim package, via nimble or clue.
@@ -276,7 +278,7 @@ The library covers OS and process access, data formats, text
 processing, crypto, networking, and developer tools:
 
 - `std/env` - process info and environment (args, getEnv, putEnv, delEnv, hasEnv, parse/load `.env`, cwd, exit)
-- `std/os` - files, dirs, sync exec plus async spawn with streaming stdout/stderr
+- `std/os` - files, dirs, platform/arch, sync exec plus async spawn with streaming stdout/stderr
 - `std/archive` - archive creation/extraction and compression (tar, zip, rar, gz, lz4, bz2, brotli)
 - Timers - `setTimeout`/`setInterval`/`sleep` globals, no require needed
 - `std/yaml` - YAML parsing and serialization

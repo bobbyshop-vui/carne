@@ -133,6 +133,24 @@ proc makeConstructor*(ctx: JSContextRef;
   ## Wraps a Nim callback as a JavaScript constructor.
   JSObjectMakeConstructor(ctx, nil, cb)
 
+proc hostOsName*(): string =
+  ## `macos` or `linux` for the host (release assets, addon tags,
+  ## `std/os`). Falls back to `hostOS` anywhere else.
+  when defined(macosx): "macos"
+  elif defined(linux): "linux"
+  else: hostOS
+
+proc hostArchName*(): string =
+  ## `arm64` or `x86_64` for the host. Falls back to `hostCPU`.
+  when defined(arm64): "arm64"
+  elif defined(amd64): "x86_64"
+  else: hostCPU
+
+proc hostPlatformTag*(): string =
+  ## `macos-arm64` et al: baked into addon file names
+  ## (`native/foo.macos-arm64.addon`) and release assets.
+  hostOsName() & "-" & hostArchName()
+
 proc toJS*(ctx: JSContextRef; s: string): JSValueRef =
   let jsStr = newJSString(s)
   defer: JSStringRelease(jsStr)

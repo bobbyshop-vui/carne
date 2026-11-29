@@ -4,7 +4,10 @@
 // Scalar type checking lives at the native boundary (wrong types
 // throw TypeError from Nim), so the wrapper only handles JS-side
 // concerns: adapting shapes and composing new behavior.
-const native = require("./native/hello.addon");
+//
+// The loader resolves ./native/hello to the platform prebuilt
+// (native/hello.<os>-<arch>.addon).
+const native = require("./native/hello");
 
 const { hello, add } = native;
 

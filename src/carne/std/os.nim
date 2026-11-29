@@ -26,6 +26,8 @@
 #   os.cacheDir()             -> string
 #   os.pid()                  -> int
 #   os.cpuCount()             -> int (logical processors, >= 1)
+#   os.platform()             -> "macos" | "linux" (addon tag vocabulary)
+#   os.arch()                 -> "arm64" | "x86_64" (addon tag vocabulary)
 #   os.exec(cmd)              -> {code, output} (blocks the loop)
 #   os.spawn(cmd[, {onStdout, onStderr}])
 #     -> Promise<{code, stdout, stderr}> (async, loop-friendly: chunks
@@ -579,6 +581,14 @@ init proc(module: Module) =
     module.registerFn cpuCount():
       ## os.cpuCount() -> logical processor count (>= 1)
       toJS(ctx, max(countProcessors(), 1))
+
+    module.registerFn platform():
+      ## os.platform() -> "macos" | "linux" (matches addon file tags)
+      toJS(ctx, hostOsName())
+
+    module.registerFn arch():
+      ## os.arch() -> "arm64" | "x86_64" (matches addon file tags)
+      toJS(ctx, hostArchName())
 
     module.registerFn exec(cmd: string):
       ## os.exec(cmd) -> {code, output} (blocks the loop)

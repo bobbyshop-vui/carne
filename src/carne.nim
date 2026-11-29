@@ -510,11 +510,28 @@ when isMainModule:
       # test runner over tests/**/*.test.js
       return runTestCommand(positionals)
     of "build":
-      # compile a native addon (.so/.dylib) from a Nim source
-      if positionals.len != 2:
-        displayError("usage: carne build [--release] <input.nim> <output>")
+      # compile a native addon: project (no args), file (one arg),
+      # or explicit input + output.
+      case positionals.len
+      of 0:
+        let src = discoverAddonInput()
+        if src.len == 0:
+          displayError("no addon project found: run `carne build` inside " &
+            "a directory with a .nimble and native/<name>.nim " &
+            "(or pass <input.nim>)")
+          return 1
+        return buildCommand(src, defaultAddonOutput(src), buildRelease)
+      of 1:
+        if not fileExists(positionals[0]):
+          displayError("file not found: " & positionals[0])
+          return 1
+        return buildCommand(positionals[0],
+          defaultAddonOutput(positionals[0]), buildRelease)
+      of 2:
+        return buildCommand(positionals[0], positionals[1], buildRelease)
+      else:
+        displayError("usage: carne build [--release] [input.nim [output]]")
         return 1
-      return buildCommand(positionals[0], positionals[1], buildRelease)
     of "std":
       # JS-based standard library management
       return runStd(positionals)

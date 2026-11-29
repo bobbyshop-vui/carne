@@ -1,6 +1,6 @@
 #!/bin/sh
-# Builds the native addon (carne resolves as a Nim package via nimble
-# or clue; CARNE_SRC overrides with a checkout).
+# Builds the native addon (output lands in
+# native/hello.<os>-<arch>.addon).
 set -e
 HERE="$(dirname "$0")"
-carne build "$HERE/hello.nim" "$HERE/hello.addon"
+carne build "$HERE/hello.nim"

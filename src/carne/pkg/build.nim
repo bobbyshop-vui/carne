@@ -1,6 +1,14 @@
 # Carne `carne build` — compile a native addon.
 #
-#   carne build [--release] <input.nim> <output>
+#   carne build [--release] [input.nim [output]]
+#
+# No args builds the addon project in the cwd: the nearest .nimble
+# walking up names the addon (`foo.nimble` -> `native/foo.nim`).
+# One arg compiles that file. The output defaults to the input's
+# directory as `<name>.<os>-<arch>.addon` (`macos-arm64`,
+# `macos-x86_64`, `linux-x86_64`, `linux-arm64`); an explicit output
+# without an extension gains the same suffix, an explicit `.addon`
+# name is used verbatim.
 #
 # Drives `clue build --app:lib --threads:on -d:carneAddon` when clue
 # is available, else raw `nim c` with the same flags. `--release`
@@ -19,6 +27,7 @@ import std/[os, osproc, strutils]
 
 import pkg/semver
 
+import ../bridge
 import ../cli
 
 when defined(macosx):
@@ -29,8 +38,21 @@ else:
     ## Native library extension produced by the platform linker.
 
 const defaultAddonExt* = ".addon"
-  ## Canonical addon output: platform-independent name, so one JS
-  ## wrapper loads it everywhere with no platform switch.
+  ## Canonical addon extension. File names carry the platform tag
+  ## (`native/foo.macos-arm64.addon`); explicit `.addon` outputs are
+  ## still honored verbatim as an escape hatch.
+
+proc platformTag*(): string =
+  ## `macos-arm64`, `macos-x86_64`, `linux-x86_64` or `linux-arm64`
+  ## for the host running this binary. Baked into addon file names
+  ## (`native/foo.macos-arm64.addon`) so one directory can hold
+  ## prebuilts for every target and the loader picks its own.
+  hostPlatformTag()
+
+proc defaultAddonOutput*(inFile: string): string =
+  ## `<dir>/<name>.<os>-<arch>.addon` next to `inFile`.
+  let (dir, name, _) = splitFile(inFile)
+  dir / name & "." & platformTag() & defaultAddonExt
 
 proc nimbleCarneDir*(): string =
   ## A nimble-installed `carne` package root, "" when absent. Covers
@@ -106,6 +128,26 @@ proc rootNimbleDir*(start: string): string =
     dir = parent
     inc depth
   ""
+
+proc discoverAddonInput*(startDir = getCurrentDir()): string =
+  ## Addon source for the project at `startDir`: the nearest .nimble
+  ## walking up names it (`foo.nimble` -> `<root>/native/foo.nim`).
+  ## "" when there is no project or no source (caller errors out).
+  let root = rootNimbleDir(startDir)
+  if root.len == 0:
+    return ""
+  var nimbleFile = ""
+  try:
+    for kind, path in walkDir(root):
+      if kind == pcFile and path.endsWith(".nimble"):
+        nimbleFile = path
+        break
+  except OSError:
+    discard
+  if nimbleFile.len == 0:
+    return ""
+  let cand = root / "native" / splitFile(nimbleFile).name & ".nim"
+  if fileExists(cand): cand else: ""
 
 proc nimbleRequires*(nimbleFile: string): seq[string] =
   ## Dependency names from a .nimble file's `requires` lines
@@ -309,7 +351,7 @@ proc buildCommand*(inFile, outFile: string; release = false): int =
     displayError("input must be a .nim file: " & src)
     return 1
   if splitFile(dest).ext == "":
-    dest = changeFileExt(dest, defaultAddonExt)
+    dest = dest & "." & platformTag() & defaultAddonExt
   try:
     createDir(parentDir(absolutePath(dest)))
   except OSError as e:
