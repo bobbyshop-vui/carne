@@ -163,7 +163,7 @@ proc initCommand*(dir, name: string; yesMode: bool): int =
   if not validPkgName(pkgName):
     if yesMode:
       displayError("'" & pkgName & "' is not a valid package name " &
-        "(lowercase, no spaces; no `@scope/` prefixes).")
+        "(lowercase, no spaces; `@scope/name` allowed).")
       return 1
     while not validPkgName(pkgName):
       displayWarning("'" & pkgName & "' is not a valid package name.")

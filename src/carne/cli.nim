@@ -359,6 +359,7 @@ proc printHelp*() =
   flagHelp("--url:<url>", "pin a source URL")
   flagHelp("--dry-run", "no network, git, or secret changes")
   flagHelp("--yes", "skip confirmation prompts")
+  cmdHelp("pkg token", "store the GitHub publish token (encrypted)")
   echo ""
   echo label("Generating:")
   cmdHelp("gen docs", "generate API reference into carnedocs/ (JSON and/or HTML)")

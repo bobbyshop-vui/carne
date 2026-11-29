@@ -95,18 +95,56 @@ test "manifestHomepage reads the homepage string":
     "https://github.com/openpeeps/greet"
   check manifestHomepage(fromJson("""{"name": "x"}""")) == ""
 
-test "readPublishToken takes the first non-empty line":
-  let dir = getTempDir() / "carne_publish_tokens"
+test "tokens passwords must exceed 5 chars":
+  expect ValueError:
+    checkTokensPassword("12345")
+  expect ValueError:
+    checkTokensPassword("")
+  checkTokensPassword("123456")
+
+test "encrypt/decrypt roundtrip":
+  let content = encryptTokens("ghp_test123", "secret1")
+  check tokensContentEncrypted(content)
+  check decryptTokens(content, "secret1") == "ghp_test123"
+
+test "encrypt rejects short passwords and empty tokens":
+  expect ValueError:
+    discard encryptTokens("ghp_x", "12345")
+  expect ValueError:
+    discard encryptTokens("   ", "longenough")
+
+test "decrypt rejects wrong passwords":
+  let content = encryptTokens("ghp_test123", "secret1")
+  expect ValueError:
+    discard decryptTokens(content, "wrongpw")
+
+test "decrypt reads legacy plaintext":
+  check not tokensContentEncrypted("# secrets\n\n  ghp_test123  \nsecond\n")
+  check decryptTokens("# secrets\n\n  ghp_test123  \nsecond\n", "anything") ==
+    "ghp_test123"
+
+test "decrypt rejects corrupt and empty files":
+  expect ValueError:
+    discard decryptTokens("v1:xchacha20-poly1305:argon2id\nsalt:zz\n", "longenough")
+  expect ValueError:
+    discard decryptTokens("", "longenough")
+  expect ValueError:
+    discard decryptTokens("# only a comment\n  \n", "longenough")
+
+test "writeTokensFile writes encrypted 600 file":
+  let dir = getTempDir() / "carne_tokens_write"
   if dirExists(dir):
     removeDir(dir)
   createDir(dir)
   defer: removeDir(dir)
   let f = dir / ".tokens"
-  writeFile(f, "# secrets\n\n  ghp_test123  \nsecond-line-ignored\n")
-  check readPublishToken(f) == "ghp_test123"
-  writeFile(f, "# only a comment\n   \n")
-  check readPublishToken(f) == ""
-  check readPublishToken(dir / "missing") == ""
+  writeTokensFile(f, "ghp_test123", "secret1")
+  let content = readFile(f)
+  check tokensContentEncrypted(content)
+  check decryptTokens(content, "secret1") == "ghp_test123"
+  check getFilePermissions(f) == {fpUserRead, fpUserWrite}
+  expect ValueError:
+    writeTokensFile(f, "ghp_test123", "short")
 
 test "tokensFilePath honors an explicit home":
   check tokensFilePath("/tmp/fakehome") == "/tmp/fakehome" / ".tokens"

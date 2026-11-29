@@ -65,6 +65,7 @@ when isMainModule:
     flagHelp("--url:<url>", "pin a source URL")
     flagHelp("--dry-run", "no network, git, or secret changes")
     flagHelp("--yes", "skip confirmation prompts")
+    cmdHelp("token", "store the GitHub publish token (encrypted)")
 
   proc runPkg(args: seq[string], pkgUrl, pkgTags, pkgWeb: string,
       pkgDryRun, pkgYes, pkgNpm: bool): int =
@@ -177,6 +178,11 @@ when isMainModule:
         return 1
       return publishCommand(getCurrentDir(), (tags: pkgTags, web: pkgWeb,
         urlOverride: pkgUrl, dryRun: pkgDryRun, yesMode: pkgYes))
+    of "token":
+      if args.len > 1:
+        displayError("usage: carne pkg token")
+        return 1
+      return tokenCommand()
     else:
       displayError("unknown pkg command `" & args[0] & "`")
       printPkgHelp()

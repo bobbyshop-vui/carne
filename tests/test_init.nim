@@ -13,7 +13,10 @@ test "validPkgName follows the manifest rules":
   check not validPkgName("_foo")
   check not validPkgName("Foo")
   check not validPkgName("a b")
-  check not validPkgName("@scope/x")
+  check validPkgName("@scope/x")
+  check not validPkgName("@scope")
+  check not validPkgName("@scope/a/b")
+  check not validPkgName("@Scope/x")
   check not validPkgName("a".repeat(215))
 
 test "buildPackageJson round-trips through the manifest parser":

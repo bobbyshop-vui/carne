@@ -97,6 +97,7 @@ Packages:
     --url:<url>             pin a source URL
     --dry-run               no network, git, or secret changes
     --yes                   skip confirmation prompts
+  pkg token                 store the GitHub publish token (encrypted)
 
 Generating:
   gen docs                  generate API reference into carnedocs/ (JSON and/or HTML)
@@ -184,7 +185,10 @@ and npm-style sources:
   (fork, insert into `packages.json` in name order, PR against `main`).
   `description`, `license` and `keywords` (registry tags) are required in
   `package.json`; the repo URL comes from `.git/config` (`remote.origin.url`).
-  Auth is the GitHub token on its own line in `~/.carne/.tokens` (`chmod 600`).
+  Auth is the GitHub token in `~/.carne/.tokens`, encrypted with a
+  password (min 6 chars) via `carne pkg token` — publishing prompts for
+  the password to decrypt it. A missing file triggers first-time setup;
+  a legacy plaintext file is encrypted in place.
   `--dry-run` prints the entry without touching the network.
 
 ### Package imports

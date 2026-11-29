@@ -1,5 +1,6 @@
 import std/[json, os, strutils, tables]
 import unittest
+import pkg/datpkgr/resolver
 
 import carne/pkg/pkgmanifest
 
@@ -80,8 +81,8 @@ test "missing name fails with path":
     check "name" in e.msg
 
 test "bad names fail":
-  for bad in ["MyLib", ".hidden", "_priv", "@scope/name", "has space",
-      "has/slash", "bad~char", ""]:
+  for bad in ["MyLib", ".hidden", "_priv", "@scope", "@scope/a/b",
+      "@Scope/name", "has space", "has/slash", "bad~char", ""]:
     expect PackageManifestError:
       discard parsePackageManifest(
         "{\"name\": \"" & bad & "\", \"version\": \"1.0.0\"}", "package.json")
@@ -107,14 +108,36 @@ test "malformed JSON fails with path":
   except PackageManifestError as e:
     check "pkg/package.json" in e.msg
 
-test "unsupported dep specs fail":
-  for spec in ["file:../local", "workspace:*",
-      "https://example.com/a.tgz", "^1.0.0 || ^2.0.0", "1.2.3 - 2.0.0",
-      "beta", "1.2.x"]:
+test "scoped names pass":
+  let m = parsePackageManifest(
+    """{"name": "@scope/name", "version": "1.0.0"}""", "package.json")
+  check m.name == "@scope/name"
+
+test "local and unknown-URL specs fail":
+  for spec in ["file:../local", "workspace:*", "portal:x", "./local",
+      "/abs", "ftp://example.com/a.tgz", "foo bar?!", "Beta"]:
     expect PackageManifestError:
       discard parsePackageManifest(
         "{\"name\": \"a\", \"version\": \"1.0.0\", \"dependencies\": {\"d\": \"" &
         spec & "\"}}", "package.json")
+
+test "npm-only ranges parse to any":
+  for spec in ["https://example.com/a.tgz", "^1.0.0 || ^2.0.0",
+      "1.2.3 - 2.0.0", ">=1.0.0 <2.0.0", "beta"]:
+    let m = parsePackageManifest(
+      "{\"name\": \"a\", \"version\": \"1.0.0\", \"dependencies\": {\"d\": \"" &
+      spec & "\"}}", "package.json")
+    check m.dependencies.len == 1
+    check $m.dependencies[0].constraint == "*"
+
+test "x-ranges parse to a lower bound":
+  for item in [("1.2.x", ">= 1.2.0"), ("1.x", ">= 1.0.0"),
+      ("1", ">= 1.0.0")]:
+    let (spec, want) = item
+    let m = parsePackageManifest(
+      "{\"name\": \"a\", \"version\": \"1.0.0\", \"dependencies\": {\"d\": \"" &
+      spec & "\"}}", "package.json")
+    check $m.dependencies[0].constraint == want
 
 test "non-string dep spec fails":
   expect PackageManifestError:

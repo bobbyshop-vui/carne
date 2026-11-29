@@ -6,10 +6,12 @@
 # `clue publish` against nim-lang/packages.
 #
 # Auth is a `.tokens` file in the carne home (`~/.carne/.tokens`,
-# `CARNE_HOME` overrides it) holding the GitHub token: one token per
-# line, first non-empty line wins (`#` comments and blank lines skipped).
-# No env vars, no nimble fallback.
-# The token stays in memory (and inside push URLs) only.
+# `CARNE_HOME` overrides it) holding the GitHub token encrypted with a
+# password (Argon2id key, XChaCha20-Poly1305 via nimcypher). Entering a
+# token always sets the password: first-time setup and legacy plaintext
+# migration prompt for a new one (longer than 5 chars), publishing
+# prompts to decrypt. The token stays in memory (and inside push URLs)
+# only; wrong passwords fail MAC verification.
 #
 # Package metadata comes from `package.json`: `name`, `description`
 # and `license` are mandatory, and `keywords` supplies the registry
@@ -21,9 +23,10 @@
 # Only the pure helpers are tested; network/git flows are covered
 # by `--dry-run` only, never by live fixtures.
 
-import std/[os, osproc, strutils, tempfiles, terminal, times]
+import std/[base64, os, osproc, strutils, tables, tempfiles, terminal, times]
 import pkg/openparser/json
 import pkg/datpkgr/[store, types]
+import pkg/nimcypher/[encrypt, password, secret, utils]
 import ./pkgmanifest
 
 const
@@ -33,6 +36,9 @@ const
   publishApiRoot* = "https://api.github.com"
   publishDefaultBranch* = "main"
   publishTokensFile* = ".tokens"
+  tokensFileSuite* = "v1:xchacha20-poly1305:argon2id"
+  tokensMinPasswordLen* = 5
+    ## Tokens passwords must be LONGER than this (min 6 chars).
 type
   PublishOpts* = tuple[tags, web, urlOverride: string; dryRun, yesMode: bool]
     ## `--tags`/`--web`/`--url` overrides plus `--dry-run`/`--yes` modes.
@@ -44,20 +50,162 @@ proc tokensFilePath*(home = ""): string =
     else: getEnv("CARNE_HOME", getHomeDir() / ".carne")
   h / publishTokensFile
 
-proc readPublishToken*(path = ""): string =
-  ## The GitHub token for publishing: first non-empty line of the
-  ## `.tokens` file (`#` comments and blank lines skipped). ""
-  ## when the file holds no token. The value itself is never logged.
-  let p = if path.len > 0: path else: tokensFilePath()
-  try:
-    for line in readFile(p).splitLines():
-      let s = line.strip()
+proc checkTokensPassword*(password: string) =
+  ## Reject tokens passwords of 5 chars or fewer. Raises ValueError.
+  if password.len <= tokensMinPasswordLen:
+    raise newException(ValueError,
+      "password must be longer than 5 characters (min 6)")
+
+proc tokensContentEncrypted*(content: string): bool =
+  ## True when `.tokens` content carries the encrypted `v1:` envelope
+  ## (first non-empty, non-comment line). Anything else is legacy
+  ## plaintext (or empty).
+  for raw in content.splitLines():
+    let s = raw.strip()
+    if s.len == 0 or s.startsWith('#'):
+      continue
+    return s == tokensFileSuite or s.startsWith("v1:")
+  false
+
+proc encryptTokens*(token, password: string): string =
+  ## Encrypt a publish token under `password` (Argon2id key,
+  ## XChaCha20-Poly1305 seal with a fresh salt and nonce). Returns the
+  ## `.tokens` file content. Raises ValueError on empty tokens and
+  ## passwords of 5 chars or fewer.
+  let t = token.strip()
+  if t.len == 0:
+    raise newException(ValueError, "token is empty")
+  checkTokensPassword(password)
+  let salt = generateSalt(16)
+  let key = deriveKeyFromPassword(password, salt)
+  let sealed = seal(t, key.data)
+  result = "# carne publish tokens (encrypted - keep private, chmod 600)\n" &
+    tokensFileSuite & "\n" &
+    "salt:" & toHex(salt) & "\n" &
+    "nonce:" & toHex(sealed.nonce) & "\n" &
+    "mac:" & toHex(sealed.mac) & "\n" &
+    "data:" & encode(sealed.cipherText) & "\n"
+
+proc decryptTokens*(content, password: string): string =
+  ## Return the token in `.tokens` content. Encrypted files decrypt
+  ## under `password` (wrong passwords fail MAC verification); legacy
+  ## plaintext files return their first token line as-is (callers
+  ## migrate those). Raises ValueError on corrupt files, wrong
+  ## passwords and empty tokens.
+  if not tokensContentEncrypted(content):
+    for raw in content.splitLines():
+      let s = raw.strip()
       if s.len == 0 or s.startsWith('#'):
         continue
       return s
+    raise newException(ValueError, "tokens file holds no token")
+  var fields = initTable[string, string]()
+  for raw in content.splitLines():
+    let s = raw.strip()
+    if s.len == 0 or s.startsWith('#'):
+      continue
+    let colon = s.find(':')
+    if colon > 0:
+      fields[s[0 ..< colon].strip().toLowerAscii()] =
+        s[colon + 1 .. ^1].strip()
+  if not fields.hasKey("v1") or fields["v1"] !=
+      "xchacha20-poly1305:argon2id":
+    raise newException(ValueError,
+      "unsupported tokens file version (expected " & tokensFileSuite & ")")
+  for k in ["salt", "nonce", "mac", "data"]:
+    if not fields.hasKey(k) or fields[k].len == 0:
+      raise newException(ValueError,
+        "tokens file is missing '" & k & "'")
+  var salt: array[16, uint8]
+  var nonce: Nonce24
+  var mac: Mac16
+  try:
+    salt = fromHex[16, uint8](fields["salt"])
+    nonce = fromHex[24, uint8](fields["nonce"])
+    mac = fromHex[16, uint8](fields["mac"])
+  except CatchableError:
+    raise newException(ValueError, "tokens file has corrupt hex fields")
+  var cipher: seq[byte]
+  try:
+    cipher = toBytes(decode(fields["data"]))
+  except CatchableError:
+    raise newException(ValueError, "tokens file has corrupt data")
+  let key = deriveKeyFromPassword(password, salt)
+  try:
+    result = toString(unseal(SealedMessage(nonce: nonce, mac: mac,
+      cipherText: cipher), key.data))
+  except ValueError:
+    raise newException(ValueError, "wrong password or corrupted tokens file")
+  if result.strip().len == 0:
+    raise newException(ValueError, "tokens file decrypted to an empty token")
+
+proc writeTokensFile*(path, token, password: string) =
+  ## Encrypt `token` under `password` and write `path` (chmod 600).
+  ## Raises ValueError on empty tokens and short passwords, IOError or
+  ## OSError when the write or chmod fails.
+  writeFile(path, encryptTokens(token, password))
+  setFilePermissions(path, {fpUserRead, fpUserWrite})
+
+proc promptHidden*(prompt: string): string =
+  ## Hidden one-line prompt (no echo). Raises IOError outside a terminal.
+  if not stdin.isatty():
+    raise newException(IOError, prompt &
+      ": needs an interactive terminal (stdin is not a TTY)")
+  result = terminal.readPasswordFromStdin(prompt & ": ").strip()
+
+proc promptNewPassword*(): string =
+  ## Prompt twice for a new tokens password. Raises IOError outside a
+  ## terminal, ValueError on mismatch or passwords of 5 chars or fewer.
+  let first = promptHidden("New tokens password (min 6 chars)")
+  checkTokensPassword(first)
+  let second = promptHidden("Confirm tokens password")
+  if first != second:
+    raise newException(ValueError, "passwords do not match")
+  first
+
+proc setupTokensFile*(path: string): string =
+  ## First-time token entry: new password, then the token itself
+  ## (hidden input both). Writes the encrypted file and returns the token.
+  echo "No publish token found at " & path & "."
+  let password = promptNewPassword()
+  let token = promptHidden("GitHub token (paste, input hidden)")
+  if token.strip().len == 0:
+    raise newException(ValueError, "token is empty")
+  writeTokensFile(path, token.strip(), password)
+  echo "Token saved (encrypted) to " & path
+  token.strip()
+
+proc loadPublishToken*(path: string): string =
+  ## Token for publishing: a missing file triggers first-time setup, an
+  ## encrypted file prompts for the password, a legacy plaintext file is
+  ## migrated (a fresh password encrypts it in place). Raises IOError or
+  ## ValueError with user-facing messages.
+  var content = ""
+  try:
+    content = readFile(path)
   except IOError, OSError:
-    discard
-  ""
+    return setupTokensFile(path)
+  if not tokensContentEncrypted(content):
+    var legacy = ""
+    for raw in content.splitLines():
+      let s = raw.strip()
+      if s.len == 0 or s.startsWith('#'):
+        continue
+      legacy = s
+      break
+    if legacy.len == 0:
+      return setupTokensFile(path)
+    echo "Found a plaintext token in " & path & " - encrypting it."
+    let password = promptNewPassword()
+    writeTokensFile(path, legacy, password)
+    echo "Token file encrypted."
+    return legacy
+  let password = promptHidden("Tokens password")
+  try:
+    return decryptTokens(content, password)
+  except ValueError:
+    raise newException(ValueError,
+      "wrong password or corrupted tokens file: " & path)
 
 proc tokensFileExposed*(path: string): bool =
   ## True when `path` is group/world-readable (a nudge to `chmod 600`).
@@ -306,6 +454,27 @@ proc fail(msg: string): int =
   stderr.writeLine("error: " & msg)
   1
 
+proc tokenCommand*(home = ""): int =
+  ## `carne pkg token`: (re)store the GitHub publish token, encrypted
+  ## with a fresh password. The token never travels as an argument (it
+  ## would leak into shell history); both values use hidden prompts.
+  ## Returns the process exit code (0 on success).
+  let path = tokensFilePath(home)
+  var password, token: string
+  try:
+    password = promptNewPassword()
+    token = promptHidden("GitHub token (paste, input hidden)")
+  except CatchableError as e:
+    return fail(e.msg)
+  if token.strip().len == 0:
+    return fail("token is empty")
+  try:
+    writeTokensFile(path, token.strip(), password)
+  except CatchableError as e:
+    return fail(e.msg)
+  echo "Token saved (encrypted) to " & path
+  0
+
 proc publishCommand*(dir: string; opts: PublishOpts; home = ""): int =
   ## Publish the package at `dir` by opening a PR against the registry.
   ## Returns the process exit code (0 on success).
@@ -377,12 +546,15 @@ proc publishCommand*(dir: string; opts: PublishOpts; home = ""): int =
     echo "Dry run complete"
     return 0
 
-  # Auth only past this point: dry runs stay fully offline.
+  # Auth only past this point: dry runs stay fully offline and token-free.
   let tokPath = tokensFilePath(home)
-  let token = readPublishToken(tokPath)
+  var token = ""
+  try:
+    token = loadPublishToken(tokPath)
+  except CatchableError as e:
+    return fail(e.msg)
   if token.len == 0:
-    return fail("No GitHub token found. Put the token on its own line in " &
-      tokPath & " (chmod 600).")
+    return fail("No GitHub token found.")
   if tokensFileExposed(tokPath):
     stderr.writeLine("warning: " & tokPath &
       " is group/world-readable; consider `chmod 600 " & tokPath & "`.")
