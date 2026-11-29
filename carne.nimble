@@ -1,6 +1,6 @@
 # Package
 
-version       = "0.1.9"
+version       = "0.1.10"
 author        = "George Lemon"
 description   = "JavaScript runtime on JavaScriptCore"
 license       = "MIT"
