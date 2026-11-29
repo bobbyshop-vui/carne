@@ -1,6 +1,6 @@
 # Carne CLI styling (mirrors dfkup's usage/cmd comment style).
 
-import std/[os, strutils, algorithm, atomics, options, terminal]
+import std/[os, staticos, strutils, algorithm, atomics, options, terminal]
 
 import ./bridge
 
@@ -23,14 +23,24 @@ func nimbleVersionStr*(spec: string): string =
         return s[1 ..< q]
   ""
 
-const versionStr* = "0.1.9"
-  ## Binary version, kept in sync with carne.nimble by
-  ## `tests/test_cli.nim` ("build version matches carne.nimble").
-  ## Hardcoded instead of `staticRead("../../carne.nimble")`: installed
-  ## layouts (clue strips `src/`, so the importer is
-  ## `packages/carne/<ver>/carne/cli.nim`) have no such relative file,
-  ## which broke every downstream addon build with
-  ## `cannot open file: ../../carne.nimble`.
+const cliSrcDir = currentSourcePath().parentDir()
+  ## Directory holding this file at compile time, in both layouts:
+  ## `<checkout>/src/carne` and `packages/carne/<ver>/carne`
+  ## (clue strips `src/` on install).
+
+const checkoutNimble = cliSrcDir / ".." / ".." / "carne.nimble"
+const installedNimble = cliSrcDir / ".." / "carne.nimble"
+
+const nimblePath =
+  when staticFileExists(checkoutNimble): checkoutNimble
+  else: installedNimble
+
+const versionStr* = nimbleVersionStr(staticRead(nimblePath))
+  ## Binary version, always read from carne.nimble at compile time
+  ## (CLI, help text and std tag resolution can never drift). The path
+  ## is anchored at this file via `currentSourcePath`, so downstream
+  ## addon builds work from installed layouts too
+  ## (`cannot open file: ../../carne.nimble` otherwise).
 
 const
   ansiReset = "\e[0m"
