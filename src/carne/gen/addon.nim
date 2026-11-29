@@ -81,6 +81,7 @@ proc nimbleTemplate(name: string): string =
   result.add("author        = \"\"\n")
   result.add("description   = \"Native addon for carne\"\n")
   result.add("license       = \"MIT\"\n")
+  result.add("srcDir        = \"native\"\n")
   result.add("\n")
   result.add("\n")
   result.add("# Dependencies\n")

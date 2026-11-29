@@ -238,6 +238,7 @@ test "gen addon scaffolds a project":
   check manifest["name"].getStr() == "hello"
   check manifest["main"].getStr() == "index.js"
   check "requires \"carne" in readFile(dir / "hello" / "hello.nimble")
+  check "srcDir        = \"native\"" in readFile(dir / "hello" / "hello.nimble")
   check "newAddon(\"hello\", \"0.1.0\")" in
     readFile(dir / "hello" / "native" / "hello.nim")
   check "require(\"./native/hello.addon\")" in
