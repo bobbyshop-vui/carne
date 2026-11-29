@@ -10,8 +10,9 @@
 # password (Argon2id key, XChaCha20-Poly1305 via nimcypher). Entering a
 # token always sets the password: first-time setup and legacy plaintext
 # migration prompt for a new one (longer than 5 chars), publishing
-# prompts to decrypt. The token stays in memory (and inside push URLs)
-# only; wrong passwords fail MAC verification.
+# prompts to decrypt. The token is used once for the PR flow (API +
+# pushes) and never stored or echoed; wrong passwords fail MAC
+# verification.
 #
 # Package metadata comes from `package.json`: `name`, `description`
 # and `license` are mandatory, and `keywords` supplies the registry
@@ -422,11 +423,45 @@ proc ensureFork*(user, token: string): bool =
   sleep(10_000)
   true
 
+proc redactCredentials*(s: string): string =
+  ## Strip `userinfo@` from any http(s) URL in `s`: tokens travel in
+  ## push URLs for the single PR run and must never reach echoed errors
+  ## (this is what leaked `https://<token>@github.com/...` verbatim).
+  result = s
+  for scheme in ["https://", "http://"]:
+    var i = 0
+    while true:
+      let start = result.find(scheme, i)
+      if start < 0: break
+      let authStart = start + scheme.len
+      var authEnd = result.len
+      for j in authStart ..< result.len:
+        if result[j] in {'/', ' ', '\t', '\n', '\r', '"', '\''}:
+          authEnd = j
+          break
+      let at = result.find('@', authStart)
+      if at >= 0 and at < authEnd:
+        result.delete(authStart .. at)
+        i = authStart
+      else:
+        i = authEnd
+
+proc needsWorkflowScopeHint*(output: string): bool =
+  ## True when GitHub denied a push touching `.github/workflows`
+  ## files (the token lacks the `workflow` scope).
+  "workflow" in output and "scope" in output
+
 proc runGit(workdir, args: string): bool =
-  ## Run a git command in `workdir`, echoing its output on failure.
+  ## Run a git command in `workdir`, echoing its output on failure
+  ## (credentials scrubbed first) plus a hint on `workflow`-scope denial.
   let (output, code) = execCmdEx("git " & args, workingDir = workdir)
   if code != 0:
-    stderr.writeLine("error: git " & args & " failed: " & output.strip())
+    let clean =
+      redactCredentials("git " & args & " failed: " & output.strip())
+    stderr.writeLine("error: " & clean)
+    if needsWorkflowScopeHint(clean):
+      stderr.writeLine("hint: pushing .github/workflows files needs a " &
+        "token with the `workflow` scope (regenerate the token with it).")
     return false
   true
 
@@ -590,9 +625,9 @@ proc publishCommand*(dir: string; opts: PublishOpts; home = ""): int =
     if not runGit(workdir, "pull -q " & publishUpstreamUrl & ".git " &
         publishDefaultBranch):
       return 1
-    # NB: the token travels inside the push URL (never stored in the repo);
-    # git redacts credentials from any echoed errors, and runGit only
-    # echoes output on failure.
+    # NB: the token travels inside the push URL for this single run
+    # (never stored in the repo); runGit scrubs credentials before
+    # echoing failures.
     if not runGit(workdir, "push -q https://" & token & "@github.com/" &
         user & "/carnepkgs " & publishDefaultBranch):
       return 1

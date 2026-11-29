@@ -149,6 +149,21 @@ test "writeTokensFile writes encrypted 600 file":
 test "tokensFilePath honors an explicit home":
   check tokensFilePath("/tmp/fakehome") == "/tmp/fakehome" / ".tokens"
 
+test "redactCredentials strips userinfo from URLs":
+  check redactCredentials(
+    "error: git push -q https://ghp_secret123@github.com/u/r main failed: To https://github.com/u/r") ==
+    "error: git push -q https://github.com/u/r main failed: To https://github.com/u/r"
+  check redactCredentials("no URLs here") == "no URLs here"
+  check redactCredentials("https://github.com/u/r") == "https://github.com/u/r"
+  check redactCredentials("http://tok@host/x and https://a:b@h/y") ==
+    "http://host/x and https://h/y"
+
+test "needsWorkflowScopeHint fires on scope denial":
+  check needsWorkflowScopeHint(
+    "refusing to allow a Personal Access Token to create or update workflow `.github/workflows/pr.yml` without `workflow` scope")
+  check not needsWorkflowScopeHint("remote: Repository not found.")
+  check not needsWorkflowScopeHint("")
+
 test "publishCommand dry-run prints the entry offline":
   let dir = getTempDir() / "carne_publish_dryrun"
   if dirExists(dir):
