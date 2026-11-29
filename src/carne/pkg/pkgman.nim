@@ -18,9 +18,11 @@ import std/[algorithm, json, options, os, sequtils, strutils, tables]
 import pkg/datpkgr/[config, install, operations, store, types]
 import ../cli
 import ./pkgmanifest
+import ./npm
 
 export config, install, operations, store, types
 export pkgmanifest
+export npm
 
 const pkgRegistryUrl* =
   "https://raw.githubusercontent.com/getcarne/carnepkgs/main/packages.json"
@@ -141,11 +143,17 @@ proc splitRef(spec: string): tuple[clean, refStr: string] =
     (spec[0 ..< pos].strip(), spec[pos + 1 .. ^1].strip())
 
 proc pkgInstall*(cfg: DatpkgrConfig, spec: string, url = "",
-    verbose = true): bool =
+    verbose = true, npm = false): bool =
   ## Install one package: `spec` is a registry name (needs the carne
   ## packages source), a git URL, a forge alias (`gh:user/repo`, ...),
   ## any of those with a `#ref` (branch/tag) suffix, or a name with
-  ## explicit `--url`.
+  ## explicit `--url`. With `npm = true` the spec is `name[@wanted]`
+  ## resolved against registry.npmjs.org instead.
+  if npm:
+    if url.strip().len > 0:
+      raise newException(ValueError,
+        "package source conflict: --npm cannot be combined with --url")
+    return cfg.pkgInstallNpm(spec, verbose)
   var name = spec.strip()
   var srcUrl = url.strip()
   if srcUrl.len == 0 and isForgeAliasShape(name):
@@ -182,8 +190,16 @@ proc pkgRemove*(cfg: DatpkgrConfig, name: string,
   cfg.uninstallPackage(name, version)
 
 proc pkgUpdate*(cfg: DatpkgrConfig, name = "",
-    verbose = true): bool =
+    verbose = true, npm = false): bool =
   ## Update one package, or every installed package when `name` is empty.
+  ## With `npm = true` the update resolves against registry.npmjs.org:
+  ## a bare name re-resolves its originally installed spec, `name@wanted`
+  ## re-resolves `wanted`, and an empty name updates every npm-managed
+  ## install (registry installs are left alone).
+  if npm:
+    if name.len == 0:
+      return cfg.pkgUpdateAllNpm(verbose)
+    return cfg.pkgUpdateNpm(name, verbose)
   if name.len == 0:
     cfg.updateAllPackages(verbose = verbose)
   else:
@@ -256,6 +272,16 @@ proc containedHit(root, path: string): string =
     return path
   ""
 
+proc installBaseName(name: string): string =
+  ## Last segment of a (possibly scoped) package name, for entry-point
+  ## fallbacks: `@scope/name` resolves its `<name>.js`, not a literal
+  ## `@scope/name.js`.
+  let slash = name.rfind('/')
+  if slash < 0:
+    name
+  else:
+    name[slash + 1 .. ^1]
+
 proc packageEntryPoint*(cfg: DatpkgrConfig, root, name: string): string =
   ## Absolute path of a package's entry file: the `exports` map root
   ## (Node parity: it wins over `main`), then manifest `main`, then
@@ -280,7 +306,7 @@ proc packageEntryPoint*(cfg: DatpkgrConfig, root, name: string): string =
     except CatchableError:
       discard
   for cand in [root / "index.js", root / "src" / "index.js",
-      root / name & ".js"]:
+      root / installBaseName(name) & ".js"]:
     let hit = containedHit(root, cand)
     if hit.len > 0:
       return hit
@@ -289,22 +315,41 @@ proc packageEntryPoint*(cfg: DatpkgrConfig, root, name: string): string =
 proc resolvePkgImport*(cfg: DatpkgrConfig,
     spec: string; preferRef = ""): Option[string] =
   ## Map `pkg/<name>` (or `pkg/<name>/sub/path`) to an absolute script
-  ## path, none when unresolvable. Develop checkouts win automatically
-  ## via `resolveInstalledPath`. Any `..` segment in the subpath is
-  ## rejected outright (fail closed, even when it would stay inside),
-  ## and every hit is verified to resolve inside the package root, so
-  ## symlinks pointing out can never be returned. `preferRef`
-  ## pins an exact installed version/ref instead of the default pick.
+  ## path, none when unresolvable. Scoped names keep their first two
+  ## segments (`pkg/@scope/name/sub` -> name `@scope/name`, rest `sub`).
+  ## Develop checkouts win automatically via `resolveInstalledPath`. Any
+  ## `..` segment in the subpath is rejected outright (fail closed, even
+  ## when it would stay inside), and every hit is verified to resolve
+  ## inside the package root, so symlinks pointing out can never be
+  ## returned. `preferRef` pins an exact installed version/ref instead of
+  ## the default pick.
   const prefix = "pkg/"
   if not spec.startsWith(prefix):
     return none(string)
   let tail = spec[prefix.len .. ^1]
   if tail.len == 0:
     return none(string)
-  let slash = tail.find('/')
-  let name = if slash < 0: tail else: tail[0 ..< slash]
-  let rest = if slash < 0: "" else: tail[slash + 1 .. ^1]
-  if name.len == 0 or name == "." or name == "..":
+  var name, rest: string
+  if tail.startsWith("@"):
+    let slash1 = tail.find('/')
+    if slash1 <= 1 or slash1 == tail.high:
+      return none(string)
+    let slash2 = tail.find('/', slash1 + 1)
+    if slash2 < 0:
+      name = tail
+      rest = ""
+    else:
+      name = tail[0 ..< slash2]
+      rest = tail[slash2 + 1 .. ^1]
+  else:
+    let slash = tail.find('/')
+    if slash < 0:
+      name = tail
+      rest = ""
+    else:
+      name = tail[0 ..< slash]
+      rest = tail[slash + 1 .. ^1]
+  if name.len == 0 or name == "." or name == ".." or name == "@":
     return none(string)
   for seg in rest.split('/'):
     if seg == "..":

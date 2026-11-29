@@ -81,9 +81,11 @@ Packages:
     --yes, -Y               skip the wizard, use defaults
   pkg install <spec>        install a package by name, git URL, gh:user/repo alias, name#ref, or name + source URL
     --url:<url>             pin a source URL
+    --npm                   resolve name[@wanted] from registry.npmjs.org
   pkg remove <name> [ver]   uninstall one version, or all
     --yes                   skip confirmation prompts
   pkg update [name]         update one package, or all
+    --npm                   update from registry.npmjs.org (npm-managed only)
   pkg list                  list installed packages
   pkg develop [path]        editable install from a local directory
   pkg prune                 remove orphaned packages
@@ -118,6 +120,7 @@ Inspect:
 
 options:
     --isatty:<true|false>   override TTY detection (default: auto-detect)
+    --compat                bare require("name") resolves from installed packages
   -h, --help                show this help
   --version                 show version
 ```
@@ -144,6 +147,18 @@ and npm-style sources:
   [getcarne/carnepkgs](https://github.com/getcarne/carnepkgs)
   (source `carne`, cached at `~/.carne/registries/carne.json`;
   `carne pkg refresh` re-downloads it).
+- `carne pkg install <name>[@wanted] --npm`: installs from the npm
+  registry ([registry.npmjs.org](https://registry.npmjs.org)) instead —
+  exact versions, dist-tags (`latest` by default) and semver ranges,
+  scoped packages included (`@scope/name`). Tarballs are verified
+  against `dist.integrity` and install into the same store, so `list`,
+  `remove`, `prune` and `require("pkg/<name>")` keep working;
+  `pkg update [--npm]` re-resolves them. Lifecycle scripts never run.
+  `publish` and `refresh` do not take `--npm`.
+- `require("pkg/<name>")` loads installed packages (`@ver` pins and
+  subpaths included); with `--compat` (`carne run --compat app.js`,
+  flag before the script) bare `require("<name>")` resolves the same
+  way, so npm packages that require each other work unchanged.
 - `carne pkg develop [path]`: editable installs from a local directory
   (default: current dir).
 - `remove`, `update`, `list`, `prune`, `refresh` manage the store.

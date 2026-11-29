@@ -343,9 +343,11 @@ proc printHelp*() =
   cmdHelp("pkg install <spec>",
     "install a package by name, git URL, gh:user/repo alias, name#ref, or name + source URL")
   flagHelp("--url:<url>", "pin a source URL")
+  flagHelp("--npm", "resolve name[@wanted] from registry.npmjs.org")
   cmdHelp("pkg remove <name> [ver]", "uninstall one version, or all")
   flagHelp("--yes", "skip confirmation prompts")
   cmdHelp("pkg update [name]", "update one package, or all")
+  flagHelp("--npm", "update from registry.npmjs.org (npm-managed only)")
   cmdHelp("pkg list", "list installed packages")
   cmdHelp("pkg develop [path]", "editable install from a local directory")
   cmdHelp("pkg prune", "remove orphaned packages")
@@ -380,5 +382,6 @@ proc printHelp*() =
   echo ""
   echo label("options:")
   flagHelp("--isatty:<true|false>", "override TTY detection (default: auto-detect)")
+  flagHelp("--compat", "bare require(\"name\") resolves from installed packages")
   cmdHelp("-h, --help", "show this help")
   cmdHelp("--version", "show version")

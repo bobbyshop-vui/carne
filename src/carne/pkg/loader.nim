@@ -10,7 +10,8 @@
 # Wired via `pkgRequireHook` in ../modules so that module stays free of
 # the package-manager dependency: tests link only what they import.
 # v1 out of scope with explicit errors: ESM (import/export syntax),
-# bare `require("name")`, non-JS entries.
+# non-JS entries. Bare `require("name")` needs `--compat` (see
+# `compatNpm` in ../modules): without it only `pkg/...` resolves.
 
 import std/[atomics, locks, options, os, strutils, tables]
 
@@ -120,11 +121,27 @@ proc loadJsFile*(ctx: JSContextRef; rt: Runtime; spec, path: string;
 proc requirePkg(ctx: JSContextRef; rt: Runtime; spec: string;
     exception: ptr JSValueRef): JSValueRef =
   ## Resolves `pkg/<name>[@ver][/sub]` against the store and loads it.
+  ## Scoped names keep their first two segments (`pkg/@scope/name/sub`
+  ## -> name `@scope/name`, rest `sub`).
   let tail = spec["pkg/".len .. ^1]
-  let slash = tail.find('/')
-  let head = if slash < 0: tail else: tail[0 ..< slash]
-  let rest = if slash < 0: "" else: tail[slash + 1 .. ^1]
-  let at = head.find('@')
+  var head, rest: string
+  if tail.startsWith("@"):
+    let slash1 = tail.find('/')
+    if slash1 <= 1 or slash1 == tail.high:
+      throwError(ctx, "require: unknown module \"" & spec & "\"", exception)
+      return nil
+    let slash2 = tail.find('/', slash1 + 1)
+    if slash2 < 0:
+      head = tail
+      rest = ""
+    else:
+      head = tail[0 ..< slash2]
+      rest = tail[slash2 + 1 .. ^1]
+  else:
+    let slash = tail.find('/')
+    head = if slash < 0: tail else: tail[0 ..< slash]
+    rest = if slash < 0: "" else: tail[slash + 1 .. ^1]
+  let at = head.find('@', if tail.startsWith("@"): 1 else: 0)
   var name = head
   var ver = ""
   if at >= 0:

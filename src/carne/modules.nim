@@ -35,6 +35,12 @@ var stdRequireHook*: StdRequireHook = nil
   ## File-backed `require("std/<name>")` for JS-based modules (set by
   ## pkg/stdsync). Nil in tests that do not need it.
 
+var compatNpm* = false
+  ## `--compat`: bare `require("name")` resolves like `pkg/name`
+  ## (npm packages installed with `carne pkg install --npm`, including
+  ## scoped names, subpaths and `@ver` pins). Written once at startup,
+  ## read-only after (same contract as pkgRequireHook).
+
 var onTeardown*: seq[proc()] = @[]
 
 # Threading contract: installers, pkgRequireHook and onTeardown are
@@ -56,6 +62,16 @@ proc registeredStdNames*(): seq[string] =
   for k in installers.keys:
     result.add(k)
   result.sort()
+
+proc isCompatBare(spec: string): bool =
+  ## Bare package shape for --compat: not a path, URL, or builtin
+  ## scheme. Everything else (scoped names, subpaths, `@ver` pins)
+  ## passes through to the pkg loader, which validates.
+  if spec.len == 0 or spec[0] in {'/', '.', '\\'}:
+    return false
+  if "://" in spec or spec.startsWith("node:"):
+    return false
+  true
 
 proc requireImpl(ctx: JSContextRef; function, thisObject: JSObjectRef;
     argumentCount: csize_t; arguments: ptr JSValueRef;
@@ -80,6 +96,10 @@ proc requireImpl(ctx: JSContextRef; function, thisObject: JSObjectRef;
   if not installers.hasKey(spec):
     if spec.startsWith("std/") and stdRequireHook != nil:
       return stdRequireHook(ctx, spec, spec[4 .. ^1], exception)
+    if compatNpm and pkgRequireHook != nil and isCompatBare(spec):
+      # --compat: bare requires resolve from the installed packages,
+      # exactly like the pkg/ form (shared loader cache, shared errors).
+      return pkgRequireHook(ctx, "pkg/" & spec, exception)
     throwError(ctx, "require: unknown module \"" & spec & "\"", exception)
     return nil
   let ns = installers[spec](ctx, rt)

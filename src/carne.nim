@@ -48,9 +48,11 @@ when isMainModule:
     cmdHelp("install <spec>",
       "registry name, git URL, gh:user/repo alias, name#ref, or name + source URL")
     flagHelp("--url:<url>", "pin a source URL")
+    flagHelp("--npm", "resolve name[@wanted] from registry.npmjs.org")
     cmdHelp("remove <name> [ver]", "uninstall one version, or all")
     flagHelp("--yes", "skip confirmation prompts")
     cmdHelp("update [name]", "update one package, or all")
+    flagHelp("--npm", "update from registry.npmjs.org (npm-managed only)")
     cmdHelp("list", "list installed packages")
     cmdHelp("develop [path]",
       "editable install from a local directory (default: current dir)")
@@ -65,10 +67,17 @@ when isMainModule:
     flagHelp("--yes", "skip confirmation prompts")
 
   proc runPkg(args: seq[string], pkgUrl, pkgTags, pkgWeb: string,
-      pkgDryRun, pkgYes: bool): int =
+      pkgDryRun, pkgYes, pkgNpm: bool): int =
     ## Package management on the ~/.carne home (CARNE_HOME overrides).
     if args.len == 0:
       printPkgHelp()
+      return 1
+    if pkgNpm and args[0] notin ["install", "update"]:
+      if args[0] == "publish":
+        displayError("carne pkg publish does not support --npm " &
+          "(publishing targets the carne registry)")
+      else:
+        displayError("option --npm is only valid with pkg install and pkg update")
       return 1
     let cfg = newCarnePkgConfig()
     case args[0]
@@ -88,7 +97,7 @@ when isMainModule:
         return 1
       try:
         withSpinner("Installing packages..."):
-          if cfg.pkgInstall(args[1], url = pkgUrl):
+          if cfg.pkgInstall(args[1], url = pkgUrl, npm = pkgNpm):
             return 0
       except CatchableError as e:
         displayError(e.msg)
@@ -115,12 +124,12 @@ when isMainModule:
       return 1
     of "update":
       if args.len > 2:
-        displayError("usage: carne pkg update [name]")
+        displayError("usage: carne pkg update [name] [--npm]")
         return 1
       let name = if args.len > 1: args[1] else: ""
       try:
         withSpinner("Updating packages..."):
-          if cfg.pkgUpdate(name):
+          if cfg.pkgUpdate(name, npm = pkgNpm):
             return 0
       except CatchableError as e:
         displayError(e.msg)
@@ -360,6 +369,7 @@ when isMainModule:
     var pkgWeb = ""
     var pkgDryRun = false
     var pkgYes = false
+    var pkgNpm = false
     var bumpLevel = ""
     var bumpDep = ""
     var bumpPending = ""
@@ -407,6 +417,8 @@ when isMainModule:
           pkgWeb = val
         of "dry-run":
           pkgDryRun = true
+        of "npm":
+          pkgNpm = true
         of "yes", "Y":
           pkgYes = true
         of "level":
@@ -433,6 +445,10 @@ when isMainModule:
           # TTY detection for this run's output, CLI and std/terminal.
           hasIsatty = true
           isattyFlag = val
+        of "compat":
+          # --compat (bare flag): bare require("name") resolves from
+          # installed packages, like pkg/name (npm/Node compat).
+          compatNpm = true
         else:
           displayError("unknown option --" & key)
           printHelp()
@@ -473,7 +489,8 @@ when isMainModule:
       return runScriptFile(script, extra & runExtra)
     of "pkg":
       # package management on the ~/.carne home
-      return runPkg(positionals, pkgUrl, pkgTags, pkgWeb, pkgDryRun, pkgYes)
+      return runPkg(positionals, pkgUrl, pkgTags, pkgWeb, pkgDryRun, pkgYes,
+        pkgNpm)
     of "bump":
       # local semver bumps for package.json (or one direct dep)
       return runBump(positionals, bumpLevel, bumpDep, bumpMissing)
