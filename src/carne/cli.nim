@@ -23,12 +23,14 @@ func nimbleVersionStr*(spec: string): string =
         return s[1 ..< q]
   ""
 
-const versionStr* = nimbleVersionStr(staticRead("../../carne.nimble"))
-  ## Binary version, always from carne.nimble (compile-time, so the
-  ## CLI, help text and std tag resolution can never drift).
-
-static:
-  assert versionStr.len > 0, "carne.nimble has no parseable `version`"
+const versionStr* = "0.1.9"
+  ## Binary version, kept in sync with carne.nimble by
+  ## `tests/test_cli.nim` ("build version matches carne.nimble").
+  ## Hardcoded instead of `staticRead("../../carne.nimble")`: installed
+  ## layouts (clue strips `src/`, so the importer is
+  ## `packages/carne/<ver>/carne/cli.nim`) have no such relative file,
+  ## which broke every downstream addon build with
+  ## `cannot open file: ../../carne.nimble`.
 
 const
   ansiReset = "\e[0m"

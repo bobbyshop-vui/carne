@@ -1,6 +1,6 @@
 # Carne roadmap: core + std + pkg + tooling
 
-Scope: `src/carne/runtime.nim`, `src/carne/bridge.nim`, `src/carne/modules.nim`, `src/carne/cli.nim`, `src/carne/std/*`, `src/carne/pkg/*`, `src/carne/gen/*`. Current version: `0.1.8` (`carne.nimble:3`).
+Scope: `src/carne/runtime.nim`, `src/carne/bridge.nim`, `src/carne/modules.nim`, `src/carne/cli.nim`, `src/carne/std/*`, `src/carne/pkg/*`, `src/carne/gen/*`. Current version: `0.1.9` (`carne.nimble:3`).
 
 How to verify each item: `clue build`, `clue test <name>`, `./bin/carne run <file>`, docs snippets run against the built binary.
 

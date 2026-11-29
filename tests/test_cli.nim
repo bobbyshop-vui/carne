@@ -4,8 +4,9 @@ import unittest
 import carne/cli
 
 test "build version matches carne.nimble":
-  ## versionStr is parsed from carne.nimble at compile time; this
-  ## re-parses the working-tree file so format drift fails loudly.
+  ## versionStr is hardcoded in cli.nim (a relative staticRead breaks
+  ## downstream addon builds from installed layouts); this re-parses
+  ## the working-tree file so format drift fails loudly.
   if not fileExists("carne.nimble"):
     skip()
   check versionStr == nimbleVersionStr(readFile("carne.nimble"))
