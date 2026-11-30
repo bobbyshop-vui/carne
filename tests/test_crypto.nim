@@ -136,11 +136,30 @@ test "crypto aes-gcm fixed vector and roundtrip":
     "const a = require('std/crypto').aes;" &
     "const k = '00'.repeat(24);" &
     "a.open(a.seal('roundtrip', k), k)") == "roundtrip"
+  check runCode(
+    "const a = require('std/crypto').aes;" &
+    "const e = a.seal('x', '00'.repeat(16));" &
+    "const orig = e.tag;" &
+    "e.tag = 'ff' + e.tag.slice(2);" &
+    "e.tag === 'ff' + orig.slice(2)") == "true"
   expect CarneError:
     discard runCode(
       "const a = require('std/crypto').aes;" &
       "const e = a.seal('x', '00'.repeat(16));" &
       "e.tag = 'ff' + e.tag.slice(2); a.open(e, '00'.repeat(16))")
+  check runCode(
+    "const a = require('std/crypto').aes;" &
+    "const msg = '0123456789abcdef'.repeat(4);" &
+    "const k = '00'.repeat(16);" &
+    "const e = a.seal(msg, k);" &
+    "a.open(e, k)") == "0123456789abcdef".repeat(4)
+  expect CarneError:
+    discard runCode(
+      "const a = require('std/crypto').aes;" &
+      "const msg = '0123456789abcdef'.repeat(4);" &
+      "const k = '00'.repeat(16);" &
+      "const e = a.seal(msg, k);" &
+      "e.tag = 'ff' + e.tag.slice(2); a.open(e, k)")
   expect CarneError:
     discard runCode("require('std/crypto').aes.seal('x', 'short')")
   expect CarneError:
