@@ -1,2 +1,4 @@
 --threads:on
 --define:boogieNoCrashHandlers
+--define:features.nimcypher.nimsimd
+--define:features.nimcypher.nimdynasm
