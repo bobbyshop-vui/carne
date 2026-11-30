@@ -61,7 +61,7 @@ script that just runs, take Carne.
 ```
 A JavaScript runtime in Nim
   (c) OpenPeeps | MIT License
-  Build Version: 0.1.5
+  Build Version: 0.1.11
 
 usage: carne <command> [args] [options]
 
@@ -108,16 +108,13 @@ Generating:
     --format:<json|bin>     ast output selection (default: json)
     --out:<dir>             ast output directory (default: alongside the input)
   gen addon <dir>           scaffold a native addon project in <dir>
+
   gen bundle <entry>        bundle JS/CSS (resolve imports, minify by default)
     --out:<file>            bundle output file (default: stdout)
     --format:<fmt>          es, cjs, iife, umd, amd or system (default: es)
-    --name:<name>           module name for iife and umd wrappers
     --minify:<bool>         minify JS output (default: true)
-    --mangle                mangle JS identifiers, implies minify (wrapped formats only)
+    --mangle                mangle JS identifiers, implies minify
     --sourcemap             emit a source map next to output, es format only
-    --preserve-comments     keep comments
-    --external:<a,b>        leave these bare imports untouched
-    --node-path:<dir>       extra node_modules lookup dir
 
 Versioning:
   bump [semver]             bump version in package.json (or a direct dep)
