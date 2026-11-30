@@ -1,6 +1,6 @@
 # Package
 
-version       = "0.1.10"
+version       = "0.1.11"
 author        = "George Lemon"
 description   = "JavaScript runtime on JavaScriptCore"
 license       = "MIT"
@@ -25,3 +25,4 @@ requires "semver >= 1.2.3"
 requires "db_connector >= 0.1.0"
 requires "sweetsyntax >= 0.2.5"
 requires "pluginkit >= 0.2.0"
+requires "squeezy >= 0.1.1"

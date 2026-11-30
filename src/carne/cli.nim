@@ -383,6 +383,13 @@ proc printHelp*() =
   flagHelp("--out:<dir>", "ast output directory (default: alongside the input)")
   cmdHelp("gen addon <dir>", "scaffold a native addon project in <dir>")
   echo ""
+  cmdHelp("gen bundle <entry>", "bundle JS/CSS (resolve imports, minify by default)")
+  flagHelp("--out:<file>", "bundle output file (default: stdout)")
+  flagHelp("--format:<fmt>", "es, cjs, iife, umd, amd or system (default: es)")
+  flagHelp("--minify:<bool>", "minify JS output (default: true)")
+  flagHelp("--mangle", "mangle JS identifiers, implies minify")
+  flagHelp("--sourcemap", "emit a source map next to output, es format only")
+  echo ""
   echo label("Versioning:")
   cmdHelp("bump [semver]", "bump version in package.json (or a direct dep)")
   flagHelp("--level:<level>", "major, minor, or patch")

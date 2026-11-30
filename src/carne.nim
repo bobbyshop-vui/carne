@@ -24,6 +24,7 @@ when isMainModule:
   import ./carne/gen/docs as gendocs
   import ./carne/gen/ast as genast
   import ./carne/gen/addon as genaddon
+  import ./carne/gen/bundle as genbundle
 
   proc runScriptFile(filePath: string; extraArgs: seq[string]): int =
     ## Execute JS from a file
@@ -332,8 +333,21 @@ when isMainModule:
     flagHelp("--format:<json|bin>", "ast output selection (default: json)")
     flagHelp("--out:<dir>", "ast output directory (default: alongside the input)")
     cmdHelp("addon <dir>", "scaffold a native addon project in <dir>")
+    echo ""
+    cmdHelp("bundle <entry>", "bundle JS/CSS (resolve imports, minify by default)")
+    flagHelp("--out:<file>", "bundle output file (default: stdout)")
+    flagHelp("--format:<fmt>", "es, cjs, iife, umd, amd or system (default: es)")
+    flagHelp("--name:<name>", "module name for iife and umd wrappers")
+    flagHelp("--minify:<bool>", "minify JS output (default: true)")
+    flagHelp("--mangle", "mangle JS identifiers, implies minify")
+    flagHelp("--sourcemap", "emit a source map next to output, es format only")
+    flagHelp("--preserve-comments", "keep comments")
+    flagHelp("--external:<a,b>", "leave these bare imports untouched")
+    flagHelp("--node-path:<dir>", "extra node_modules lookup dir")
 
-  proc runGen(args: seq[string]; format, outDir, entry: string): int =
+  proc runGen(args: seq[string]; format, outDir, entry: string;
+      bundleName: string; bundleMinify, bundleMangle, bundleSourceMap,
+      bundlePreserve: bool; bundleExternals, bundleNodePaths: seq[string]): int =
     ## Code generation commands. `gen` groups generator subcommands so
     ## future generators slot in beside `docs`.
     if args.len == 0:
@@ -360,6 +374,28 @@ when isMainModule:
         displayError("usage: carne gen addon <dir>")
         return 1
       return genaddon.addonCommand(args[1])
+    of "bundle":
+      if args.len != 2:
+        displayError("usage: carne gen bundle <entry> [--out:file] " &
+          "[--format:es|cjs|iife|umd|amd|system] [--name:name] " &
+          "[--minify:false] [--mangle] [--sourcemap] " &
+          "[--preserve-comments] [--external:a,b] [--node-path:dir]")
+        return 1
+      var fmt: genbundle.BundleFormat
+      try:
+        fmt = genbundle.parseBundleFormat(format)
+      except genbundle.BundleError as e:
+        displayError(e.msg)
+        return 1
+      var nodePaths = bundleNodePaths
+      let nodePathEnv = getEnv("NODE_PATH")
+      if nodePathEnv.len > 0:
+        for p in nodePathEnv.split(PathSep):
+          if p.len > 0:
+            nodePaths.add(p)
+      return genbundle.bundleCommand(args[1], outDir,
+        bundleMinify, bundleMangle, bundleSourceMap, bundlePreserve,
+        fmt, bundleName, bundleExternals, nodePaths)
     else:
       displayError("unknown gen command `" & args[0] & "`")
       printGenHelp()
@@ -383,6 +419,13 @@ when isMainModule:
     var genFormat = ""
     var genOut = ""
     var genEntry = ""
+    var bundleName = ""
+    var bundleMinify = true
+    var bundleMangle = false
+    var bundleSourceMap = false
+    var bundlePreserve = false
+    var bundleExternals: seq[string] = @[]
+    var bundleNodePaths: seq[string] = @[]
     var buildRelease = false
     var isattyFlag = ""
     var hasIsatty = false
@@ -443,6 +486,24 @@ when isMainModule:
           genOut = val
         of "entry":
           genEntry = val
+        of "name":
+          bundleName = val
+        of "minify":
+          bundleMinify = val notin ["false", "0"]
+        of "mangle":
+          bundleMangle = val notin ["false", "0"]
+        of "sourcemap", "source-map", "map":
+          bundleSourceMap = val notin ["false", "0"]
+        of "preserve-comments", "preserveComments":
+          bundlePreserve = val notin ["false", "0"]
+        of "external", "externals":
+          for e in val.split(','):
+            let v = e.strip()
+            if v.len > 0:
+              bundleExternals.add(v)
+        of "node-path", "nodePath", "nodepath":
+          if val.len > 0:
+            bundleNodePaths.add(val)
         of "release":
           # --release (bare flag): optimized addon build (-d:release).
           buildRelease = true
@@ -537,7 +598,9 @@ when isMainModule:
       return runStd(positionals)
     of "gen":
       # code generation commands (docs now, more generators later)
-      return runGen(positionals, genFormat, genOut, genEntry)
+      return runGen(positionals, genFormat, genOut, genEntry, bundleName,
+        bundleMinify, bundleMangle, bundleSourceMap, bundlePreserve,
+        bundleExternals, bundleNodePaths)
     else:
       # default command: a bare script path runs like `run <script>`
       if positionals.len >= 0 and fileExists(command):
