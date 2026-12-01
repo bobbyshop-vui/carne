@@ -418,24 +418,16 @@ function parseAuthorityInto(st, auth) {
     st.hostname += auth;
     return st;
   }
-  // Same state machine as Nim's parseAuthority, accumulating into
-  // arrays (per-char string += builds a throwaway rope per char).
-  // Locals start from st's values so mailto continuations append
-  // exactly like Nim's in-place mutation; `@` overwrites user/pass.
-  var username = st.username, password = st.password;
-  var host = [st.hostname], port = [st.port];
   var inPort = false, inIPv6 = false;
   for (var i = 0; i < auth.length; i++) {
     var ch = auth[i];
     if (ch === "@") {
-      password = port.join("");
-      port = [];
-      username = host.join("");
-      host = [];
+      st.password = st.port; st.port = "";
+      st.username = st.hostname; st.hostname = "";
       inPort = false;
     } else if (ch === ":") {
       if (inIPv6) {
-        host.push(ch);
+        st.hostname += ch;
       } else {
         inPort = true;
       }
@@ -444,15 +436,11 @@ function parseAuthorityInto(st, auth) {
     } else if (ch === "]") {
       inIPv6 = false;
     } else if (inPort) {
-      port.push(ch);
+      st.port += ch;
     } else {
-      host.push(ch);
+      st.hostname += ch;
     }
   }
-  st.username = username;
-  st.password = password;
-  st.hostname = host.join("");
-  st.port = port.join("");
   return st;
 }
 
