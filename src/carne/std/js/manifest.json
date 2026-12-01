@@ -1,5 +1,5 @@
 {
-  "version": "0.2.2",
+  "version": "0.2.7",
   "files": {
     "colors": {
       "file": "colors.js",
@@ -20,6 +20,10 @@
     "url": {
       "file": "url.js",
       "sha256": "a482d53421bca78ad38e06923d349d926812015d93288e5ed41d2596da3b4497"
+    },
+    "bson": {
+      "file": "bson.js",
+      "sha256": "5d41e6000979caf36e16bd1cfe68fabea9e37bc1b2b811e43cab1c3d4fbadbb5"
     }
   }
 }
