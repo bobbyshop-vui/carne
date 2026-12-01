@@ -412,16 +412,30 @@ function encodeQuery(pairs) {
  *   port: string}} Split parts (port still a string here).
  */
 function parseAuthorityInto(st, auth) {
+  // Fast path: plain hosts skip the state machine entirely.
+  if (auth.indexOf("@") === -1 && auth.indexOf(":") === -1 &&
+      auth.indexOf("[") === -1 && auth.indexOf("]") === -1) {
+    st.hostname += auth;
+    return st;
+  }
+  // Same state machine as Nim's parseAuthority, accumulating into
+  // arrays (per-char string += builds a throwaway rope per char).
+  // Locals start from st's values so mailto continuations append
+  // exactly like Nim's in-place mutation; `@` overwrites user/pass.
+  var username = st.username, password = st.password;
+  var host = [st.hostname], port = [st.port];
   var inPort = false, inIPv6 = false;
   for (var i = 0; i < auth.length; i++) {
     var ch = auth[i];
     if (ch === "@") {
-      st.password = st.port; st.port = "";
-      st.username = st.hostname; st.hostname = "";
+      password = port.join("");
+      port = [];
+      username = host.join("");
+      host = [];
       inPort = false;
     } else if (ch === ":") {
       if (inIPv6) {
-        st.hostname += ch;
+        host.push(ch);
       } else {
         inPort = true;
       }
@@ -430,11 +444,15 @@ function parseAuthorityInto(st, auth) {
     } else if (ch === "]") {
       inIPv6 = false;
     } else if (inPort) {
-      st.port += ch;
+      port.push(ch);
     } else {
-      st.hostname += ch;
+      host.push(ch);
     }
   }
+  st.username = username;
+  st.password = password;
+  st.hostname = host.join("");
+  st.port = port.join("");
   return st;
 }
 
