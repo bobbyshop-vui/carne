@@ -21,3 +21,18 @@ test "bson roundtrip with floats and unicode":
 test "bson parse rejects text":
   expect CarneError:
     discard runCode("require('std/bson').parse('just text')")
+
+test "bson bytes roundtrip":
+  check runCode(
+    "JSON.stringify(require('std/bson').parse(" &
+    "require('std/bson').stringifyBytes({a: 1, s: 'x'})))") ==
+    """{"a":1,"s":"x"}"""
+  check runCode(
+    "require('std/bson').stringifyBytes({a: 1}) instanceof Uint8Array") ==
+    "true"
+
+test "bson parse accepts Uint8Array":
+  check runCode(
+    "const b = require('std/bson');" &
+    "JSON.stringify(b.parse(b.stringifyBytes({n: 7})))") ==
+    """{"n":7}"""

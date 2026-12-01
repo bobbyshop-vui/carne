@@ -28,6 +28,7 @@ npm install   # one-time: fallback packages for the node/bun drivers
 | `uuid` (v4) | `std/uuid` | `crypto.randomUUID` (built-in) |
 | `url` | `std/url` (**pure-JS**, `src/carne/std/js/url.js`) | `URL` global (built-in) |
 | `bson` | `std/bson` | `bson` |
+| `bson_bytes` | `std/bson` `stringifyBytes` + `parse(Uint8Array)` | `bson` (native Buffers) |
 
 ## Equivalence notes
 

@@ -15,7 +15,7 @@ command -v bun >/dev/null 2>&1 || { echo "bun required"; exit 1; }
 [ -d "$RUNTIMES_DIR/node_modules" ] || { echo "run npm install first (see README)"; exit 1; }
 
 # All benches, string + bytes variants (17). Narrow temporarily to iterate.
-BENCHMARKS="json_parse json_stringify yaml yaml_bytes toml toml_bytes xml xml_bytes csv csv_bytes markdown markdown_bytes crypto crypto_bytes uuid url bson"
+BENCHMARKS="json_parse json_stringify yaml yaml_bytes toml toml_bytes xml xml_bytes csv csv_bytes markdown markdown_bytes crypto crypto_bytes uuid url bson bson_bytes"
 
 bench_one() {
   local cmd="$1" file="$2"

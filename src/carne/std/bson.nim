@@ -42,14 +42,21 @@ proc opaqueToBytes(s: string): string =
 init proc(module: Module) =
   exportObject:
 
-    module.registerFn parse(data: string):
-      ## bson.parse(data) -> value
+    module.registerFn parse(data: JSValueRef):
+      ## bson.parse(data) -> value (data: string with opaque bytes, or Uint8Array)
+      var isText = data != nil and JSValueGetType(ctx, data) == kJSTypeString
+      var raw = ""
+      if not readBytesParam(ctx, data, "parse", "data", docBlock,
+          exception, raw):
+        return nil
       try:
-        let raw = opaqueToBytes(data)
-        var bs = newSeq[byte](raw.len)
-        if raw.len > 0:
-          copyMem(addr bs[0], unsafeAddr raw[0], raw.len)
-        let j = jsonNodeToJS(ctx, fromBson(bs))
+        if isText:
+          raw = opaqueToBytes(raw)
+        let j =
+          if raw.len == 0:
+            jsonNodeToJS(ctx, fromBson(newSeq[byte]()))
+          else:
+            jsonNodeToJS(ctx, fromBson(toOpenArrayByte(raw, 0, raw.high)))
         if j == nil:
           throwError(ctx, "parse: could not convert result to JS",
             exception)
@@ -74,4 +81,21 @@ init proc(module: Module) =
         toJS(ctx, bytesToOpaque(raw))
       except CatchableError as e:
         throwError(ctx, "stringify: " & e.msg, exception)
+        nil
+
+    module.registerFn stringifyBytes(value: JSValueRef):
+      ## bson.stringifyBytes(obj) -> Uint8Array (no opaque encoding)
+      var err = ""
+      let node = jsToJsonNode(ctx, value, err)
+      if node == nil:
+        throwError(ctx, "stringifyBytes: " & err, exception)
+        return nil
+      try:
+        let bs = toBson(node)
+        var raw = newString(bs.len)
+        if bs.len > 0:
+          copyMem(addr raw[0], unsafeAddr bs[0], bs.len)
+        toJSUint8Copy(ctx, raw, "stringifyBytes", exception)
+      except CatchableError as e:
+        throwError(ctx, "stringifyBytes: " & e.msg, exception)
         nil
