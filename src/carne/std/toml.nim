@@ -28,33 +28,41 @@ proc tomlNodeToJS(ctx: JSContextRef; n: TomlNode): JSValueRef =
   of tvkBoolean:
     result = toJS(ctx, n.boolVal)
   of tvkArray:
-    var vals: seq[JSValueRef] = @[]
-    for item in n.arrayVal:
-      let j = tomlNodeToJS(ctx, item)
-      if j == nil:
-        return nil
-      vals.add(j)
     var ex: JSValueRef = nil
-    let arr =
-      if vals.len > 0:
-        JSObjectMakeArray(ctx, csize_t(vals.len), addr vals[0], addr ex)
-      else:
-        JSObjectMakeArray(ctx, 0, nil, addr ex)
-    if ex != nil:
-      result = nil
-    else:
+    let arr = JSObjectMakeArray(ctx, 0, nil, addr ex)
+    if ex != nil or arr == nil:
+      return nil
+    JSValueProtect(ctx, arr)
+    try:
+      var idx = 0
+      for item in n.arrayVal:
+        let j = tomlNodeToJS(ctx, item)
+        if j == nil:
+          return nil
+        JSObjectSetPropertyAtIndex(ctx, arr, cuint(idx), j, addr ex)
+        if ex != nil:
+          return nil
+        inc idx
       result = arr
+    finally:
+      JSValueUnprotect(ctx, arr)
   of tvkTable:
     let obj = newObject(ctx)
-    var ex: JSValueRef = nil
-    for k, v in n.tableVal.pairs:
-      let j = tomlNodeToJS(ctx, v)
-      if j == nil:
-        return nil
-      setProp(ctx, obj, k, j, addr ex)
-      if ex != nil:
-        return nil
-    result = obj
+    if obj == nil:
+      return nil
+    JSValueProtect(ctx, obj)
+    try:
+      var ex: JSValueRef = nil
+      for k, v in n.tableVal.pairs:
+        let j = tomlNodeToJS(ctx, v)
+        if j == nil:
+          return nil
+        setProp(ctx, obj, k, j, addr ex)
+        if ex != nil:
+          return nil
+      result = obj
+    finally:
+      JSValueUnprotect(ctx, obj)
 
 proc tomlErr(msg: string): ref CatchableError =
   newException(CatchableError, msg)
@@ -146,8 +154,13 @@ proc jsToTomlNode(ctx: JSContextRef; v: JSValueRef; depth: int): TomlNode =
 init proc(module: Module) =
   exportObject:
 
-    module.registerFn parse(text: string):
-      ## toml.parse(text) -> object (document root must be a table)
+    module.registerFn parse(data: JSValueRef):
+      ## toml.parse(data) -> object (document root must be a table)
+      ## (data: string or Uint8Array)
+      var text = ""
+      if not readBytesParam(ctx, data, "parse", "data", docBlock,
+          exception, text):
+        return nil
       try:
         let j = tomlNodeToJS(ctx, parseTOML(text))
         if j == nil:

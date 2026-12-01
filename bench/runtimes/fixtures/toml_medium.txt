@@ -1,0 +1,366 @@
+title = "benchmark"
+count = 3
+pi = 3.5
+ok = true
+name = "ada"
+retries = 5
+[svc0]
+host = "node0.local"
+port = 8000
+enabled = true
+weight = 0.5
+tags = ["web", "v0"]
+[svc1]
+host = "node1.local"
+port = 8001
+enabled = false
+weight = 0.5
+tags = ["web", "v1"]
+[svc2]
+host = "node2.local"
+port = 8002
+enabled = true
+weight = 0.5
+tags = ["web", "v2"]
+[svc3]
+host = "node3.local"
+port = 8003
+enabled = false
+weight = 0.5
+tags = ["web", "v0"]
+[svc4]
+host = "node4.local"
+port = 8004
+enabled = true
+weight = 0.5
+tags = ["web", "v1"]
+[svc5]
+host = "node5.local"
+port = 8005
+enabled = false
+weight = 0.5
+tags = ["web", "v2"]
+[svc6]
+host = "node6.local"
+port = 8006
+enabled = true
+weight = 0.5
+tags = ["web", "v0"]
+[svc7]
+host = "node7.local"
+port = 8007
+enabled = false
+weight = 0.5
+tags = ["web", "v1"]
+[svc8]
+host = "node8.local"
+port = 8008
+enabled = true
+weight = 0.5
+tags = ["web", "v2"]
+[svc9]
+host = "node9.local"
+port = 8009
+enabled = false
+weight = 0.5
+tags = ["web", "v0"]
+[svc10]
+host = "node10.local"
+port = 8010
+enabled = true
+weight = 0.5
+tags = ["web", "v1"]
+[svc11]
+host = "node11.local"
+port = 8011
+enabled = false
+weight = 0.5
+tags = ["web", "v2"]
+[svc12]
+host = "node12.local"
+port = 8012
+enabled = true
+weight = 0.5
+tags = ["web", "v0"]
+[svc13]
+host = "node13.local"
+port = 8013
+enabled = false
+weight = 0.5
+tags = ["web", "v1"]
+[svc14]
+host = "node14.local"
+port = 8014
+enabled = true
+weight = 0.5
+tags = ["web", "v2"]
+[svc15]
+host = "node15.local"
+port = 8015
+enabled = false
+weight = 0.5
+tags = ["web", "v0"]
+[svc16]
+host = "node16.local"
+port = 8016
+enabled = true
+weight = 0.5
+tags = ["web", "v1"]
+[svc17]
+host = "node17.local"
+port = 8017
+enabled = false
+weight = 0.5
+tags = ["web", "v2"]
+[svc18]
+host = "node18.local"
+port = 8018
+enabled = true
+weight = 0.5
+tags = ["web", "v0"]
+[svc19]
+host = "node19.local"
+port = 8019
+enabled = false
+weight = 0.5
+tags = ["web", "v1"]
+[svc20]
+host = "node20.local"
+port = 8020
+enabled = true
+weight = 0.5
+tags = ["web", "v2"]
+[svc21]
+host = "node21.local"
+port = 8021
+enabled = false
+weight = 0.5
+tags = ["web", "v0"]
+[svc22]
+host = "node22.local"
+port = 8022
+enabled = true
+weight = 0.5
+tags = ["web", "v1"]
+[svc23]
+host = "node23.local"
+port = 8023
+enabled = false
+weight = 0.5
+tags = ["web", "v2"]
+[svc24]
+host = "node24.local"
+port = 8024
+enabled = true
+weight = 0.5
+tags = ["web", "v0"]
+[svc25]
+host = "node25.local"
+port = 8025
+enabled = false
+weight = 0.5
+tags = ["web", "v1"]
+[svc26]
+host = "node26.local"
+port = 8026
+enabled = true
+weight = 0.5
+tags = ["web", "v2"]
+[svc27]
+host = "node27.local"
+port = 8027
+enabled = false
+weight = 0.5
+tags = ["web", "v0"]
+[svc28]
+host = "node28.local"
+port = 8028
+enabled = true
+weight = 0.5
+tags = ["web", "v1"]
+[svc29]
+host = "node29.local"
+port = 8029
+enabled = false
+weight = 0.5
+tags = ["web", "v2"]
+[svc30]
+host = "node30.local"
+port = 8030
+enabled = true
+weight = 0.5
+tags = ["web", "v0"]
+[svc31]
+host = "node31.local"
+port = 8031
+enabled = false
+weight = 0.5
+tags = ["web", "v1"]
+[svc32]
+host = "node32.local"
+port = 8032
+enabled = true
+weight = 0.5
+tags = ["web", "v2"]
+[svc33]
+host = "node33.local"
+port = 8033
+enabled = false
+weight = 0.5
+tags = ["web", "v0"]
+[svc34]
+host = "node34.local"
+port = 8034
+enabled = true
+weight = 0.5
+tags = ["web", "v1"]
+[svc35]
+host = "node35.local"
+port = 8035
+enabled = false
+weight = 0.5
+tags = ["web", "v2"]
+[svc36]
+host = "node36.local"
+port = 8036
+enabled = true
+weight = 0.5
+tags = ["web", "v0"]
+[svc37]
+host = "node37.local"
+port = 8037
+enabled = false
+weight = 0.5
+tags = ["web", "v1"]
+[svc38]
+host = "node38.local"
+port = 8038
+enabled = true
+weight = 0.5
+tags = ["web", "v2"]
+[svc39]
+host = "node39.local"
+port = 8039
+enabled = false
+weight = 0.5
+tags = ["web", "v0"]
+[svc40]
+host = "node40.local"
+port = 8040
+enabled = true
+weight = 0.5
+tags = ["web", "v1"]
+[svc41]
+host = "node41.local"
+port = 8041
+enabled = false
+weight = 0.5
+tags = ["web", "v2"]
+[svc42]
+host = "node42.local"
+port = 8042
+enabled = true
+weight = 0.5
+tags = ["web", "v0"]
+[svc43]
+host = "node43.local"
+port = 8043
+enabled = false
+weight = 0.5
+tags = ["web", "v1"]
+[svc44]
+host = "node44.local"
+port = 8044
+enabled = true
+weight = 0.5
+tags = ["web", "v2"]
+[svc45]
+host = "node45.local"
+port = 8045
+enabled = false
+weight = 0.5
+tags = ["web", "v0"]
+[svc46]
+host = "node46.local"
+port = 8046
+enabled = true
+weight = 0.5
+tags = ["web", "v1"]
+[svc47]
+host = "node47.local"
+port = 8047
+enabled = false
+weight = 0.5
+tags = ["web", "v2"]
+[svc48]
+host = "node48.local"
+port = 8048
+enabled = true
+weight = 0.5
+tags = ["web", "v0"]
+[svc49]
+host = "node49.local"
+port = 8049
+enabled = false
+weight = 0.5
+tags = ["web", "v1"]
+[svc50]
+host = "node50.local"
+port = 8050
+enabled = true
+weight = 0.5
+tags = ["web", "v2"]
+[svc51]
+host = "node51.local"
+port = 8051
+enabled = false
+weight = 0.5
+tags = ["web", "v0"]
+[svc52]
+host = "node52.local"
+port = 8052
+enabled = true
+weight = 0.5
+tags = ["web", "v1"]
+[svc53]
+host = "node53.local"
+port = 8053
+enabled = false
+weight = 0.5
+tags = ["web", "v2"]
+[svc54]
+host = "node54.local"
+port = 8054
+enabled = true
+weight = 0.5
+tags = ["web", "v0"]
+[svc55]
+host = "node55.local"
+port = 8055
+enabled = false
+weight = 0.5
+tags = ["web", "v1"]
+[svc56]
+host = "node56.local"
+port = 8056
+enabled = true
+weight = 0.5
+tags = ["web", "v2"]
+[svc57]
+host = "node57.local"
+port = 8057
+enabled = false
+weight = 0.5
+tags = ["web", "v0"]
+[svc58]
+host = "node58.local"
+port = 8058
+enabled = true
+weight = 0.5
+tags = ["web", "v1"]
+[svc59]
+host = "node59.local"
+port = 8059
+enabled = false
+weight = 0.5
+tags = ["web", "v2"]

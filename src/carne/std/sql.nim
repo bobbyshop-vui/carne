@@ -39,32 +39,48 @@ proc sqlToJS(ctx: JSContextRef; n: SqlNode; name: string;
     exception: ptr JSValueRef): JSValueRef =
   ## SqlNode -> live JS value, no JsonNode middle layer.
   let obj = newObject(ctx)
-  if not setPropChecked(ctx, obj, "kind", toJS(ctx, ($n.kind)[2 .. ^1]),
-      name, exception):
+  if obj == nil:
     return nil
-  if n.kind in literalKinds:
-    if not setPropChecked(ctx, obj, "value", toJS(ctx, n.strVal),
+  JSValueProtect(ctx, obj)
+  try:
+    if not setPropChecked(ctx, obj, "kind", toJS(ctx, ($n.kind)[2 .. ^1]),
         name, exception):
       return nil
-    if n.quote != qkNone:
-      if not setPropChecked(ctx, obj, "quote",
-          toJS(ctx, ($n.quote)[2 .. ^1]), name, exception):
+    if n.kind in literalKinds:
+      if not setPropChecked(ctx, obj, "value", toJS(ctx, n.strVal),
+          name, exception):
         return nil
-  else:
-    var vals: seq[JSValueRef] = @[]
-    for child in n.sons:
-      let j = sqlToJS(ctx, child, name, exception)
-      if j == nil:
+      if n.quote != qkNone:
+        if not setPropChecked(ctx, obj, "quote",
+            toJS(ctx, ($n.quote)[2 .. ^1]), name, exception):
+          return nil
+    else:
+      var kEx: JSValueRef = nil
+      let kids = JSObjectMakeArray(ctx, 0, nil, addr kEx)
+      if kEx != nil or kids == nil:
+        throwError(ctx, name & ": could not convert result to JS",
+          exception)
         return nil
-      vals.add(j)
-    let kids = makeJSArray(ctx, vals)
-    if kids == nil:
-      throwError(ctx, name & ": could not convert result to JS",
-        exception)
-      return nil
-    if not setPropChecked(ctx, obj, "children", kids, name, exception):
-      return nil
-  result = obj
+      JSValueProtect(ctx, kids)
+      try:
+        var idx = 0
+        for child in n.sons:
+          let j = sqlToJS(ctx, child, name, exception)
+          if j == nil:
+            return nil
+          JSObjectSetPropertyAtIndex(ctx, kids, cuint(idx), j, addr kEx)
+          if kEx != nil:
+            throwError(ctx, name & ": could not convert result to JS",
+              exception)
+            return nil
+          inc idx
+        if not setPropChecked(ctx, obj, "children", kids, name, exception):
+          return nil
+      finally:
+        JSValueUnprotect(ctx, kids)
+    result = obj
+  finally:
+    JSValueUnprotect(ctx, obj)
 
 proc sqlErr(ctx: JSContextRef; docBlock, name, detail: string;
     exception: ptr JSValueRef) =

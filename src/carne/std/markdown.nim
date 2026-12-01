@@ -193,9 +193,14 @@ proc readMarkdownOptions(ctx: JSContextRef; optsObj: JSObjectRef;
 init proc(module: Module) =
   exportObject:
 
-    module.registerFn toHtml(src: string, optsObj ?: JSObjectRef):
-      ## md.toHtml(src[, options]) -> string (anchors on, front matter
+    module.registerFn toHtml(data: JSValueRef, optsObj ?: JSObjectRef):
+      ## md.toHtml(data[, options]) -> string (anchors on, front matter
       ## parsed by default; components off unless enabled in options)
+      ## (data: string or Uint8Array)
+      var src = ""
+      if not readBytesParam(ctx, data, "toHtml", "data", docBlock,
+          exception, src):
+        return nil
       var opts = defaultOptions
       if optsObj != nil:
         if not readMarkdownOptions(ctx, optsObj, "toHtml", exception,
@@ -208,8 +213,13 @@ init proc(module: Module) =
         throwError(ctx, "toHtml: " & e.msg, exception)
         nil
 
-    module.registerFn toAst(src: string, optsObj ?: JSObjectRef):
-      ## md.toAst(src[, options]) -> AST as JS arrays/objects/strings
+    module.registerFn toAst(data: JSValueRef, optsObj ?: JSObjectRef):
+      ## md.toAst(data[, options]) -> AST as JS arrays/objects/strings
+      ## (data: string or Uint8Array)
+      var src = ""
+      if not readBytesParam(ctx, data, "toAst", "data", docBlock,
+          exception, src):
+        return nil
       var opts = defaultOptions
       if optsObj != nil:
         if not readMarkdownOptions(ctx, optsObj, "toAst", exception,
@@ -227,9 +237,14 @@ init proc(module: Module) =
         throwError(ctx, "toAst: " & e.msg, exception)
         nil
 
-    module.registerFn frontMatter(src: string, optsObj ?: JSObjectRef):
-      ## md.frontMatter(src[, options]) -> object ({} when the document
+    module.registerFn frontMatter(data: JSValueRef, optsObj ?: JSObjectRef):
+      ## md.frontMatter(data[, options]) -> object ({} when the document
       ## has no front matter)
+      ## (data: string or Uint8Array)
+      var src = ""
+      if not readBytesParam(ctx, data, "frontMatter", "data", docBlock,
+          exception, src):
+        return nil
       var opts = defaultOptions
       if optsObj != nil:
         if not readMarkdownOptions(ctx, optsObj, "frontMatter", exception,
@@ -242,8 +257,13 @@ init proc(module: Module) =
         throwError(ctx, "frontMatter: " & e.msg, exception)
         nil
 
-    module.registerFn toc(src: string, optsObj ?: JSObjectRef):
-      ## md.toc(src[, options]) -> [{level, anchor, title}] in document order
+    module.registerFn toc(data: JSValueRef, optsObj ?: JSObjectRef):
+      ## md.toc(data[, options]) -> [{level, anchor, title}] in document order
+      ## (data: string or Uint8Array)
+      var src = ""
+      if not readBytesParam(ctx, data, "toc", "data", docBlock,
+          exception, src):
+        return nil
       var opts = defaultOptions
       if optsObj != nil:
         if not readMarkdownOptions(ctx, optsObj, "toc", exception, opts):
@@ -253,31 +273,54 @@ init proc(module: Module) =
         # Selectors populate at render time, so render once (discarded)
         # before reading the table of contents.
         discard md.toHtml()
-        var vals: seq[JSValueRef] = @[]
-        for item in md.getSelectorItems():
-          let obj = newObject(ctx)
-          if not setPropChecked(ctx, obj, "level", toJS(ctx, item.level),
-              "toc", exception):
-            return nil
-          if not setPropChecked(ctx, obj, "anchor", toJS(ctx, item.anchor),
-              "toc", exception):
-            return nil
-          if not setPropChecked(ctx, obj, "title", toJS(ctx, item.title),
-              "toc", exception):
-            return nil
-          vals.add(obj)
-        let arr = makeJSArray(ctx, vals)
-        if arr == nil:
+        var tEx: JSValueRef = nil
+        let arr = JSObjectMakeArray(ctx, 0, nil, addr tEx)
+        if tEx != nil or arr == nil:
           throwError(ctx, "toc: could not convert result to JS", exception)
           return nil
-        arr
+        JSValueProtect(ctx, arr)
+        try:
+          var idx = 0
+          for item in md.getSelectorItems():
+            let obj = newObject(ctx)
+            if obj == nil:
+              throwError(ctx, "toc: could not convert result to JS",
+                exception)
+              return nil
+            JSValueProtect(ctx, obj)
+            try:
+              if not setPropChecked(ctx, obj, "level", toJS(ctx, item.level),
+                  "toc", exception):
+                return nil
+              if not setPropChecked(ctx, obj, "anchor", toJS(ctx, item.anchor),
+                  "toc", exception):
+                return nil
+              if not setPropChecked(ctx, obj, "title", toJS(ctx, item.title),
+                  "toc", exception):
+                return nil
+              JSObjectSetPropertyAtIndex(ctx, arr, cuint(idx), obj, addr tEx)
+              if tEx != nil:
+                throwError(ctx, "toc: could not convert result to JS",
+                  exception)
+                return nil
+              inc idx
+            finally:
+              JSValueUnprotect(ctx, obj)
+          arr
+        finally:
+          JSValueUnprotect(ctx, arr)
       except CatchableError as e:
         throwError(ctx, "toc: " & e.msg, exception)
         nil
 
-    module.registerFn title(src: string, optsObj ?: JSObjectRef):
-      ## md.title(src[, options]) -> first heading text ("Untitled
+    module.registerFn title(data: JSValueRef, optsObj ?: JSObjectRef):
+      ## md.title(data[, options]) -> first heading text ("Untitled
       ## document" when the document has no headings)
+      ## (data: string or Uint8Array)
+      var src = ""
+      if not readBytesParam(ctx, data, "title", "data", docBlock,
+          exception, src):
+        return nil
       var opts = defaultOptions
       if optsObj != nil:
         if not readMarkdownOptions(ctx, optsObj, "title", exception,

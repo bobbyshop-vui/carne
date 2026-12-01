@@ -1,0 +1,21 @@
+// csv_bytes.carne.js — std/csv over a mmap'd file (still via temp file + mmap parse).
+var os = require("std/os");
+var csv = require("std/csv");
+var doc = os.readFileBytes("fixtures/csv_medium.txt");
+
+var rows = csv.parse(doc, {headers: true});
+if (rows.length !== 2000) throw new Error("shape: rows");
+if (rows[0].name !== "Widget, 0") throw new Error("shape: quoted");
+if (JSON.stringify(csv.parse(csv.stringify(rows), {headers: true})) !== JSON.stringify(rows)) {
+  throw new Error("shape: roundtrip");
+}
+
+var N = 200;
+var acc = 0;
+for (var i = 0; i < N; i++) {
+  acc += csv.parse(doc, {headers: true}).length;
+}
+for (var j = 0; j < N; j++) {
+  acc += csv.stringify(rows).length;
+}
+console.log("csv_bytes x" + N + " chk=" + acc);

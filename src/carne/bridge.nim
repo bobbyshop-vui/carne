@@ -448,34 +448,51 @@ proc jsonNodeToJS*(ctx: JSContextRef; node: JsonNode): JSValueRef =
   ## hand-built trees.
   case node.kind
   of JNull:
-    JSValueMakeNull(ctx)
+    result = JSValueMakeNull(ctx)
   of JBool:
-    JSValueMakeBoolean(ctx, node.getBool())
+    result = JSValueMakeBoolean(ctx, node.getBool())
   of JInt:
-    JSValueMakeNumber(ctx, cdouble(node.getBiggestInt()))
+    result = JSValueMakeNumber(ctx, cdouble(node.getBiggestInt()))
   of JFloat:
-    JSValueMakeNumber(ctx, cdouble(node.getFloat()))
+    result = JSValueMakeNumber(ctx, cdouble(node.getFloat()))
   of JString:
-    toJS(ctx, node.getStr())
+    result = toJS(ctx, node.getStr())
   of JArray:
-    var vals: seq[JSValueRef] = @[]
-    for item in node:
-      let j = jsonNodeToJS(ctx, item)
-      if j == nil:
-        return nil
-      vals.add(j)
-    makeJSArray(ctx, vals)
+    var ex: JSValueRef = nil
+    let arr = JSObjectMakeArray(ctx, 0, nil, addr ex)
+    if ex != nil or arr == nil:
+      return nil
+    JSValueProtect(ctx, arr)
+    try:
+      var idx = 0
+      for item in node:
+        let j = jsonNodeToJS(ctx, item)
+        if j == nil:
+          return nil
+        JSObjectSetPropertyAtIndex(ctx, arr, cuint(idx), j, addr ex)
+        if ex != nil:
+          return nil
+        inc idx
+      result = arr
+    finally:
+      JSValueUnprotect(ctx, arr)
   of JObject:
     let obj = newObject(ctx)
-    var ex: JSValueRef = nil
-    for k, v in node.pairs:
-      let j = jsonNodeToJS(ctx, v)
-      if j == nil:
-        return nil
-      setProp(ctx, obj, k, j, addr ex)
-      if ex != nil:
-        return nil
-    obj
+    if obj == nil:
+      return nil
+    JSValueProtect(ctx, obj)
+    try:
+      var ex: JSValueRef = nil
+      for k, v in node.pairs:
+        let j = jsonNodeToJS(ctx, v)
+        if j == nil:
+          return nil
+        setProp(ctx, obj, k, j, addr ex)
+        if ex != nil:
+          return nil
+      result = obj
+    finally:
+      JSValueUnprotect(ctx, obj)
 
 proc jsToJson*(ctx: JSContextRef; value: JSValueRef;
     err: var string): JsonNode =
@@ -791,49 +808,58 @@ proc toJS*(ctx: JSContextRef; v: NimValue): JSValueRef =
   ## return the borrowed ref they were snapshotted from.
   case v.kind
   of nvkUndefined:
-    JSValueMakeUndefined(ctx)
+    result = JSValueMakeUndefined(ctx)
   of nvkNull:
-    JSValueMakeNull(ctx)
+    result = JSValueMakeNull(ctx)
   of nvkBool:
-    JSValueMakeBoolean(ctx, v.b)
+    result = JSValueMakeBoolean(ctx, v.b)
   of nvkInt:
-    JSValueMakeNumber(ctx, cdouble(v.i))
+    result = JSValueMakeNumber(ctx, cdouble(v.i))
   of nvkFloat:
-    JSValueMakeNumber(ctx, cdouble(v.f))
+    result = JSValueMakeNumber(ctx, cdouble(v.f))
   of nvkString:
     let jsStr = newJSString(v.s)
     defer: JSStringRelease(jsStr)
-    JSValueMakeString(ctx, jsStr)
+    result = JSValueMakeString(ctx, jsStr)
   of nvkArray:
-    var vals: seq[JSValueRef] = @[]
-    for item in v.arr:
-      let j = toJS(ctx, item)
-      if j == nil:
-        return nil
-      vals.add(j)
+    ## Built incrementally into a protected array: holding refs in a
+    ## Nim seq would leave them invisible to the GC during recursion
+    ## (use-after-free on large graphs).
     var ex: JSValueRef = nil
-    let arr =
-      if vals.len > 0:
-        JSObjectMakeArray(ctx, csize_t(vals.len), addr vals[0], addr ex)
-      else:
-        JSObjectMakeArray(ctx, 0, nil, addr ex)
-    if ex != nil:
-      nil
-    else:
-      arr
+    let arr = JSObjectMakeArray(ctx, 0, nil, addr ex)
+    if ex != nil or arr == nil:
+      return nil
+    JSValueProtect(ctx, arr)
+    try:
+      for idx, item in v.arr.pairs:
+        let j = toJS(ctx, item)
+        if j == nil:
+          return nil
+        JSObjectSetPropertyAtIndex(ctx, arr, cuint(idx), j, addr ex)
+        if ex != nil:
+          return nil
+      result = arr
+    finally:
+      JSValueUnprotect(ctx, arr)
   of nvkObject:
     let obj = newObject(ctx)
-    var ex: JSValueRef = nil
-    for k, item in v.obj.pairs:
-      let j = toJS(ctx, item)
-      if j == nil:
-        return nil
-      setProp(ctx, obj, k, j, addr ex)
-      if ex != nil:
-        return nil
-    obj
+    if obj == nil:
+      return nil
+    JSValueProtect(ctx, obj)
+    try:
+      var ex: JSValueRef = nil
+      for k, item in v.obj.pairs:
+        let j = toJS(ctx, item)
+        if j == nil:
+          return nil
+        setProp(ctx, obj, k, j, addr ex)
+        if ex != nil:
+          return nil
+      result = obj
+    finally:
+      JSValueUnprotect(ctx, obj)
   of nvkFunction, nvkSymbol, nvkBigInt:
-    v.raw
+    result = v.raw
 
 proc nimArg*(ctx: JSContextRef; args: ptr UncheckedArray[JSValueRef];
     i: int; name: string; exception: ptr JSValueRef;

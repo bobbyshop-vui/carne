@@ -30,32 +30,40 @@ proc yamlNodeToJS(ctx: JSContextRef; n: YamlNode): JSValueRef =
     result = toJS(ctx, n.strValue)
   of yamlObject:
     let obj = newObject(ctx)
-    var ex: JSValueRef = nil
-    for k, v in n.objValue.pairs:
-      let j = yamlNodeToJS(ctx, v)
-      if j == nil:
-        return nil
-      setProp(ctx, obj, k, j, addr ex)
-      if ex != nil:
-        return nil
-    result = obj
+    if obj == nil:
+      return nil
+    JSValueProtect(ctx, obj)
+    try:
+      var ex: JSValueRef = nil
+      for k, v in n.objValue.pairs:
+        let j = yamlNodeToJS(ctx, v)
+        if j == nil:
+          return nil
+        setProp(ctx, obj, k, j, addr ex)
+        if ex != nil:
+          return nil
+      result = obj
+    finally:
+      JSValueUnprotect(ctx, obj)
   of yamlArray:
-    var vals: seq[JSValueRef] = @[]
-    for item in n.arrValue:
-      let j = yamlNodeToJS(ctx, item)
-      if j == nil:
-        return nil
-      vals.add(j)
     var ex: JSValueRef = nil
-    let arr =
-      if vals.len > 0:
-        JSObjectMakeArray(ctx, csize_t(vals.len), addr vals[0], addr ex)
-      else:
-        JSObjectMakeArray(ctx, 0, nil, addr ex)
-    if ex != nil:
-      result = nil
-    else:
+    let arr = JSObjectMakeArray(ctx, 0, nil, addr ex)
+    if ex != nil or arr == nil:
+      return nil
+    JSValueProtect(ctx, arr)
+    try:
+      var idx = 0
+      for item in n.arrValue:
+        let j = yamlNodeToJS(ctx, item)
+        if j == nil:
+          return nil
+        JSObjectSetPropertyAtIndex(ctx, arr, cuint(idx), j, addr ex)
+        if ex != nil:
+          return nil
+        inc idx
       result = arr
+    finally:
+      JSValueUnprotect(ctx, arr)
 
 proc jsToYamlNode(ctx: JSContextRef; v: JSValueRef; depth: int;
     err: var string): YamlNode =
@@ -163,8 +171,13 @@ proc jsToYamlNode(ctx: JSContextRef; v: JSValueRef; depth: int;
 init proc(module: Module) =
   exportObject:
 
-    module.registerFn parse(text: string):
-      ## yaml.parse(text) -> value (objects, arrays, scalars)
+    module.registerFn parse(data: JSValueRef):
+      ## yaml.parse(data) -> value (objects, arrays, scalars)
+      ## (data: string or Uint8Array)
+      var text = ""
+      if not readBytesParam(ctx, data, "parse", "data", docBlock,
+          exception, text):
+        return nil
       try:
         let j = yamlNodeToJS(ctx, parseYAMLNode(text))
         if j == nil:

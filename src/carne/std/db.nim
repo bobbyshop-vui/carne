@@ -488,40 +488,64 @@ proc resultToJS(ctx: JSContextRef; r: DbResult; fname: string;
   ## DbResult -> {rows, rowCount, changes, lastInsertRowId?}. Blobs
   ## become Uint8Arrays (GC-owned copies). nil + JS throw on failure.
   let obj = newObject(ctx)
-  var rowVals: seq[JSValueRef] = @[]
-  for row in r.rows:
-    let o = newObject(ctx)
-    for i, c in row:
-      let v =
-        case c.kind
-        of dckNull: JSValueMakeNull(ctx)
-        of dckInt: toJS(ctx, c.i)
-        of dckFloat: toJS(ctx, c.f)
-        of dckText: toJS(ctx, c.s)
-        of dckBool: toJS(ctx, c.bl)
-        of dckBlob: toJSUint8Copy(ctx, c.b, fname, exception)
-      if v == nil:
-        return nil
-      if not setPropChecked(ctx, o, r.cols[i], v, fname, exception):
-        return nil
-    rowVals.add(o)
-  let arr = makeJSArray(ctx, rowVals)
-  if arr == nil:
-    throwError(ctx, fname & ": could not convert result to JS", exception)
+  if obj == nil:
     return nil
-  if not setPropChecked(ctx, obj, "rows", arr, fname, exception):
-    return nil
-  if not setPropChecked(ctx, obj, "rowCount", toJS(ctx, r.rows.len),
-      fname, exception):
-    return nil
-  if not setPropChecked(ctx, obj, "changes", toJS(ctx, r.changes),
-      fname, exception):
-    return nil
-  if r.hasLastId:
-    if not setPropChecked(ctx, obj, "lastInsertRowId", toJS(ctx,
-        r.lastId), fname, exception):
+  JSValueProtect(ctx, obj)
+  try:
+    var arrEx: JSValueRef = nil
+    let arr = JSObjectMakeArray(ctx, 0, nil, addr arrEx)
+    if arrEx != nil or arr == nil:
+      throwError(ctx, fname & ": could not convert result to JS", exception)
       return nil
-  obj
+    JSValueProtect(ctx, arr)
+    try:
+      var rowIdx = 0
+      for row in r.rows:
+        let o = newObject(ctx)
+        if o == nil:
+          throwError(ctx, fname & ": could not convert result to JS",
+            exception)
+          return nil
+        JSValueProtect(ctx, o)
+        try:
+          for i, c in row:
+            let v =
+              case c.kind
+              of dckNull: JSValueMakeNull(ctx)
+              of dckInt: toJS(ctx, c.i)
+              of dckFloat: toJS(ctx, c.f)
+              of dckText: toJS(ctx, c.s)
+              of dckBool: toJS(ctx, c.bl)
+              of dckBlob: toJSUint8Copy(ctx, c.b, fname, exception)
+            if v == nil:
+              return nil
+            if not setPropChecked(ctx, o, r.cols[i], v, fname, exception):
+              return nil
+          JSObjectSetPropertyAtIndex(ctx, arr, cuint(rowIdx), o, addr arrEx)
+          if arrEx != nil:
+            throwError(ctx, fname & ": could not convert result to JS",
+              exception)
+            return nil
+          inc rowIdx
+        finally:
+          JSValueUnprotect(ctx, o)
+      if not setPropChecked(ctx, obj, "rows", arr, fname, exception):
+        return nil
+    finally:
+      JSValueUnprotect(ctx, arr)
+    if not setPropChecked(ctx, obj, "rowCount", toJS(ctx, r.rows.len),
+        fname, exception):
+      return nil
+    if not setPropChecked(ctx, obj, "changes", toJS(ctx, r.changes),
+        fname, exception):
+      return nil
+    if r.hasLastId:
+      if not setPropChecked(ctx, obj, "lastInsertRowId", toJS(ctx,
+          r.lastId), fname, exception):
+        return nil
+    result = obj
+  finally:
+    JSValueUnprotect(ctx, obj)
 
 proc entryOf(ctx: JSContextRef; h: JSObjectRef; fname: string;
     exception: ptr JSValueRef): tuple[ok: bool, key: pointer] =

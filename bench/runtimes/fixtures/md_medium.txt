@@ -1,0 +1,335 @@
+# Benchmark Document
+
+Intro paragraph with **bold** and *italic* and `code` and a [link](https://example.com/docs).
+
+## Section 0
+
+Some text for section 0 with **bold 0** and a [ref](https://example.com/s0).
+
+- item a0
+- item b0
+- item c0
+
+```js
+var x0 = 0;
+console.log(x0);
+```
+
+## Section 1
+
+Some text for section 1 with **bold 1** and a [ref](https://example.com/s1).
+
+- item a1
+- item b1
+- item c1
+
+```js
+var x1 = 1;
+console.log(x1);
+```
+
+## Section 2
+
+Some text for section 2 with **bold 2** and a [ref](https://example.com/s2).
+
+- item a2
+- item b2
+- item c2
+
+```js
+var x2 = 2;
+console.log(x2);
+```
+
+## Section 3
+
+Some text for section 3 with **bold 3** and a [ref](https://example.com/s3).
+
+- item a3
+- item b3
+- item c3
+
+```js
+var x3 = 3;
+console.log(x3);
+```
+
+## Section 4
+
+Some text for section 4 with **bold 4** and a [ref](https://example.com/s4).
+
+- item a4
+- item b4
+- item c4
+
+```js
+var x4 = 4;
+console.log(x4);
+```
+
+## Section 5
+
+Some text for section 5 with **bold 5** and a [ref](https://example.com/s5).
+
+- item a5
+- item b5
+- item c5
+
+```js
+var x5 = 5;
+console.log(x5);
+```
+
+## Section 6
+
+Some text for section 6 with **bold 6** and a [ref](https://example.com/s6).
+
+- item a6
+- item b6
+- item c6
+
+```js
+var x6 = 6;
+console.log(x6);
+```
+
+## Section 7
+
+Some text for section 7 with **bold 7** and a [ref](https://example.com/s7).
+
+- item a7
+- item b7
+- item c7
+
+```js
+var x7 = 7;
+console.log(x7);
+```
+
+## Section 8
+
+Some text for section 8 with **bold 8** and a [ref](https://example.com/s8).
+
+- item a8
+- item b8
+- item c8
+
+```js
+var x8 = 8;
+console.log(x8);
+```
+
+## Section 9
+
+Some text for section 9 with **bold 9** and a [ref](https://example.com/s9).
+
+- item a9
+- item b9
+- item c9
+
+```js
+var x9 = 9;
+console.log(x9);
+```
+
+## Section 10
+
+Some text for section 10 with **bold 10** and a [ref](https://example.com/s10).
+
+- item a10
+- item b10
+- item c10
+
+```js
+var x10 = 10;
+console.log(x10);
+```
+
+## Section 11
+
+Some text for section 11 with **bold 11** and a [ref](https://example.com/s11).
+
+- item a11
+- item b11
+- item c11
+
+```js
+var x11 = 11;
+console.log(x11);
+```
+
+## Section 12
+
+Some text for section 12 with **bold 12** and a [ref](https://example.com/s12).
+
+- item a12
+- item b12
+- item c12
+
+```js
+var x12 = 12;
+console.log(x12);
+```
+
+## Section 13
+
+Some text for section 13 with **bold 13** and a [ref](https://example.com/s13).
+
+- item a13
+- item b13
+- item c13
+
+```js
+var x13 = 13;
+console.log(x13);
+```
+
+## Section 14
+
+Some text for section 14 with **bold 14** and a [ref](https://example.com/s14).
+
+- item a14
+- item b14
+- item c14
+
+```js
+var x14 = 14;
+console.log(x14);
+```
+
+## Section 15
+
+Some text for section 15 with **bold 15** and a [ref](https://example.com/s15).
+
+- item a15
+- item b15
+- item c15
+
+```js
+var x15 = 15;
+console.log(x15);
+```
+
+## Section 16
+
+Some text for section 16 with **bold 16** and a [ref](https://example.com/s16).
+
+- item a16
+- item b16
+- item c16
+
+```js
+var x16 = 16;
+console.log(x16);
+```
+
+## Section 17
+
+Some text for section 17 with **bold 17** and a [ref](https://example.com/s17).
+
+- item a17
+- item b17
+- item c17
+
+```js
+var x17 = 17;
+console.log(x17);
+```
+
+## Section 18
+
+Some text for section 18 with **bold 18** and a [ref](https://example.com/s18).
+
+- item a18
+- item b18
+- item c18
+
+```js
+var x18 = 18;
+console.log(x18);
+```
+
+## Section 19
+
+Some text for section 19 with **bold 19** and a [ref](https://example.com/s19).
+
+- item a19
+- item b19
+- item c19
+
+```js
+var x19 = 19;
+console.log(x19);
+```
+
+## Section 20
+
+Some text for section 20 with **bold 20** and a [ref](https://example.com/s20).
+
+- item a20
+- item b20
+- item c20
+
+```js
+var x20 = 20;
+console.log(x20);
+```
+
+## Section 21
+
+Some text for section 21 with **bold 21** and a [ref](https://example.com/s21).
+
+- item a21
+- item b21
+- item c21
+
+```js
+var x21 = 21;
+console.log(x21);
+```
+
+## Section 22
+
+Some text for section 22 with **bold 22** and a [ref](https://example.com/s22).
+
+- item a22
+- item b22
+- item c22
+
+```js
+var x22 = 22;
+console.log(x22);
+```
+
+## Section 23
+
+Some text for section 23 with **bold 23** and a [ref](https://example.com/s23).
+
+- item a23
+- item b23
+- item c23
+
+```js
+var x23 = 23;
+console.log(x23);
+```
+
+## Section 24
+
+Some text for section 24 with **bold 24** and a [ref](https://example.com/s24).
+
+- item a24
+- item b24
+- item c24
+
+```js
+var x24 = 24;
+console.log(x24);
+```
+
+## Table
+
+| a | b |
+|---|---|
+| 1 | 2 |
+| 3 | 4 |

@@ -108,6 +108,21 @@ for (var u = 0; u < 60; u++) {
 }
 write("urls", urls);
 
+// Raw text twins (for Uint8Array drivers: read straight off disk).
+// Keys must match the *.data.js names above.
+var raws = {
+  "json_medium": JSON.stringify(jsonObj),
+  "yaml_medium": yamlDoc,
+  "toml_medium": tomlDoc,
+  "xml_medium": xmlDoc,
+  "csv_medium": csvDoc,
+  "md_medium": mdDoc
+};
+for (var rk in raws) {
+  fs.writeFileSync(path.join(DIR, rk + ".txt"), raws[rk]);
+  console.log(rk + ".txt " + raws[rk].length + " bytes");
+}
+
 // crypto_input.bin: raw bytes twin of crypto_input (for Uint8Array/Buffer
 // drivers — read straight off disk, no JS string involved).
 fs.writeFileSync(path.join(DIR, "crypto_input.bin"), cryptoInput);

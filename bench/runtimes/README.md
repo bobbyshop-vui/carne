@@ -26,7 +26,7 @@ npm install   # one-time: fallback packages for the node/bun drivers
 | `crypto` (sha256) | `std/crypto` | `node:crypto` (built-in) |
 | `crypto_bytes` (sha256 over bytes) | `std/crypto` + `std/os` mmap | `fs` Buffer + `node:crypto` |
 | `uuid` (v4) | `std/uuid` | `crypto.randomUUID` (built-in) |
-| `url` | `std/url` | `URL` global (built-in) |
+| `url` | `std/url` (**pure-JS**, `src/carne/std/js/url.js`) | `URL` global (built-in) |
 | `bson` | `std/bson` | `bson` |
 
 ## Equivalence notes
@@ -47,7 +47,10 @@ npm install   # one-time: fallback packages for the node/bun drivers
   in stringify output (1 char/iter in the checksum).
 - `uuid`: values are random by definition — only the v4 format is asserted.
 - `url`: asserted on the canonical `scheme|hostname|port|path|query|fragment`
-  subset (`std/url` exposes a richer object than WHATWG `URL`).
+  subset (`std/url` exposes a richer object than WHATWG `URL`). Both the
+  string and bytes drivers run against the pure-JS implementation
+  (`src/carne/std/js/url.js`, differential-tested against the former
+  Nim implementation over 900+ cases).
 
 ## Adding a bench
 

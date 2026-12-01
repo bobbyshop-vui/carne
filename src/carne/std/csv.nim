@@ -14,7 +14,6 @@
 # the delimiter, quote, or a newline are quoted with doubled quotes.
 
 import std/math
-import std/os
 import std/strutils
 import std/tables
 
@@ -28,8 +27,9 @@ import ../bridge
 init proc(module: Module) =
   exportObject:
 
-    module.registerFn parse(text: string, optsObj ?: JSObjectRef):
-      ## csv.parse(text[, {headers, delimiter, quote}]) -> array
+    module.registerFn parse(data: JSValueRef, optsObj ?: JSObjectRef):
+      ## csv.parse(data[, {headers, delimiter, quote}]) -> array
+      ## (data: string or Uint8Array)
       var headers = false
       var opts = defaultCsvOptions()
       if optsObj != nil:
@@ -52,14 +52,9 @@ init proc(module: Module) =
           return nil
         if q.kind == nvkString and q.s.len > 0:
           opts.quote = q.s[0]
-      let tmp = getTempDir() / "carne_csv_parse.tmp"
-      try:
-        writeFile(tmp, text)
-      except IOError as e:
-        throwError(ctx, "parse: " & e.msg, exception)
-        return nil
-      except OSError as e:
-        throwError(ctx, "parse: " & e.msg, exception)
+      var text = ""
+      if not readBytesParam(ctx, data, "parse", "data", docBlock,
+          exception, text):
         return nil
       var rows: seq[seq[string]] = @[]
       try:
@@ -69,46 +64,83 @@ init proc(module: Module) =
             r.add($f)
           rows.add(r)
           true
-        parseFile(tmp, onRow, opts)
+        parseCsvString(text, onRow, opts)
       except CatchableError as e:
-        try: removeFile(tmp)
-        except OSError: discard
         throwError(ctx, "parse: " & e.msg, exception)
         return nil
-      try: removeFile(tmp)
-      except OSError: discard
       try:
-        var vals: seq[JSValueRef] = @[]
-        if headers and rows.len > 0:
-          let heads = rows[0]
-          for r in rows[1 .. ^1]:
-            let obj = newObject(ctx)
-            var ex: JSValueRef = nil
-            for i, h in heads:
-              setProp(ctx, obj, h, toJS(ctx, if i < r.len: r[i] else: ""),
-                addr ex)
-              if ex != nil:
-                throwError(ctx, "parse: could not convert result to JS",
-                  exception)
-                return nil
-            vals.add(obj)
-        elif not headers:
-          for r in rows:
-            var fvals: seq[JSValueRef] = @[]
-            for f in r:
-              fvals.add(toJS(ctx, f))
-            let a = makeJSArray(ctx, fvals)
-            if a == nil:
-              throwError(ctx, "parse: could not convert result to JS",
-                exception)
-              return nil
-            vals.add(a)
-        let arr = makeJSArray(ctx, vals)
-        if arr == nil:
+        var arrEx: JSValueRef = nil
+        let arr = JSObjectMakeArray(ctx, 0, nil, addr arrEx)
+        if arrEx != nil or arr == nil:
           throwError(ctx, "parse: could not convert result to JS",
             exception)
           return nil
-        arr
+        JSValueProtect(ctx, arr)
+        try:
+          var rowIdx = 0
+          if headers and rows.len > 0:
+            let heads = rows[0]
+            for r in rows[1 .. ^1]:
+              let obj = newObject(ctx)
+              if obj == nil:
+                throwError(ctx, "parse: could not convert result to JS",
+                  exception)
+                return nil
+              JSValueProtect(ctx, obj)
+              try:
+                var ex: JSValueRef = nil
+                for i, h in heads:
+                  setProp(ctx, obj, h, toJS(ctx, if i < r.len: r[i] else: ""),
+                    addr ex)
+                  if ex != nil:
+                    throwError(ctx, "parse: could not convert result to JS",
+                      exception)
+                    return nil
+                JSObjectSetPropertyAtIndex(ctx, arr, cuint(rowIdx), obj,
+                  addr arrEx)
+                if arrEx != nil:
+                  throwError(ctx, "parse: could not convert result to JS",
+                    exception)
+                  return nil
+                inc rowIdx
+              finally:
+                JSValueUnprotect(ctx, obj)
+          elif not headers:
+            for r in rows:
+              var fEx: JSValueRef = nil
+              let a = JSObjectMakeArray(ctx, 0, nil, addr fEx)
+              if fEx != nil or a == nil:
+                throwError(ctx, "parse: could not convert result to JS",
+                  exception)
+                return nil
+              JSValueProtect(ctx, a)
+              try:
+                var colIdx = 0
+                for f in r:
+                  let fv = toJS(ctx, f)
+                  if fv == nil:
+                    throwError(ctx, "parse: could not convert result to JS",
+                      exception)
+                    return nil
+                  JSObjectSetPropertyAtIndex(ctx, a, cuint(colIdx), fv,
+                    addr fEx)
+                  if fEx != nil:
+                    throwError(ctx, "parse: could not convert result to JS",
+                      exception)
+                    return nil
+                  inc colIdx
+                JSObjectSetPropertyAtIndex(ctx, arr, cuint(rowIdx), a,
+                  addr arrEx)
+                if arrEx != nil:
+                  throwError(ctx, "parse: could not convert result to JS",
+                    exception)
+                  return nil
+                inc rowIdx
+              finally:
+                JSValueUnprotect(ctx, a)
+          arr
+        finally:
+          JSValueUnprotect(ctx, arr)
       except CatchableError as e:
         throwError(ctx, "parse: " & e.msg, exception)
         nil

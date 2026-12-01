@@ -22,36 +22,52 @@ proc xmlNodeToJS(ctx: JSContextRef; n: XmlNode): JSValueRef =
   case n.kind
   of xnElement:
     let attrs = newObject(ctx)
-    var ex: JSValueRef = nil
-    for k, v in n.attrs.pairs:
-      setProp(ctx, attrs, k, toJS(ctx, v), addr ex)
-      if ex != nil:
-        return nil
-    var vals: seq[JSValueRef] = @[]
-    for c in n.children:
-      case c.kind
-      of xnElement, xnText, xnCdata:
-        let j = xmlNodeToJS(ctx, c)
-        if j == nil:
+    if attrs == nil:
+      return nil
+    JSValueProtect(ctx, attrs)
+    try:
+      var ex: JSValueRef = nil
+      for k, v in n.attrs.pairs:
+        setProp(ctx, attrs, k, toJS(ctx, v), addr ex)
+        if ex != nil:
           return nil
-        vals.add(j)
-      else:
-        discard
-    var ex2: JSValueRef = nil
-    let children =
-      if vals.len > 0:
-        JSObjectMakeArray(ctx, csize_t(vals.len), addr vals[0], addr ex2)
-      else:
-        JSObjectMakeArray(ctx, 0, nil, addr ex2)
-    if ex2 != nil:
-      return nil
-    let obj = newObject(ctx)
-    setProp(ctx, obj, "tag", toJS(ctx, n.tag), addr ex)
-    setProp(ctx, obj, "attrs", attrs, addr ex)
-    setProp(ctx, obj, "children", children, addr ex)
-    if ex != nil:
-      return nil
-    result = obj
+      var ex2: JSValueRef = nil
+      let children = JSObjectMakeArray(ctx, 0, nil, addr ex2)
+      if ex2 != nil or children == nil:
+        return nil
+      JSValueProtect(ctx, children)
+      try:
+        var idx = 0
+        for c in n.children:
+          case c.kind
+          of xnElement, xnText, xnCdata:
+            let j = xmlNodeToJS(ctx, c)
+            if j == nil:
+              return nil
+            JSObjectSetPropertyAtIndex(ctx, children, cuint(idx), j,
+              addr ex2)
+            if ex2 != nil:
+              return nil
+            inc idx
+          else:
+            discard
+        let obj = newObject(ctx)
+        if obj == nil:
+          return nil
+        JSValueProtect(ctx, obj)
+        try:
+          setProp(ctx, obj, "tag", toJS(ctx, n.tag), addr ex)
+          setProp(ctx, obj, "attrs", attrs, addr ex)
+          setProp(ctx, obj, "children", children, addr ex)
+          if ex != nil:
+            return nil
+          result = obj
+        finally:
+          JSValueUnprotect(ctx, obj)
+      finally:
+        JSValueUnprotect(ctx, children)
+    finally:
+      JSValueUnprotect(ctx, attrs)
   of xnText:
     result = toJS(ctx, n.text)
   of xnCdata:
@@ -155,8 +171,13 @@ proc jsToXmlNode(ctx: JSContextRef; v: JSValueRef; depth: int): XmlNode =
 init proc(module: Module) =
   exportObject:
 
-    module.registerFn parse(text: string):
-      ## xml.parse(text) -> {tag, attrs, children}
+    module.registerFn parse(data: JSValueRef):
+      ## xml.parse(data) -> {tag, attrs, children}
+      ## (data: string or Uint8Array)
+      var text = ""
+      if not readBytesParam(ctx, data, "parse", "data", docBlock,
+          exception, text):
+        return nil
       try:
         let node = fromXml(text)
         if node == nil or node.kind != xnElement:

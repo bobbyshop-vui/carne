@@ -14,8 +14,8 @@ command -v bun >/dev/null 2>&1 || { echo "bun required"; exit 1; }
 [ -x "$CARNE_BIN" ] || { echo "carne binary missing: $CARNE_BIN"; exit 1; }
 [ -d "$RUNTIMES_DIR/node_modules" ] || { echo "run npm install first (see README)"; exit 1; }
 
-# BENCHMARKS="json_parse json_stringify yaml toml xml csv markdown crypto crypto_bytes uuid url bson"
-BENCHMARKS="crypto"
+# All benches, string + bytes variants (17). Narrow temporarily to iterate.
+BENCHMARKS="json_parse json_stringify yaml yaml_bytes toml toml_bytes xml xml_bytes csv csv_bytes markdown markdown_bytes crypto crypto_bytes uuid url bson"
 
 bench_one() {
   local cmd="$1" file="$2"
