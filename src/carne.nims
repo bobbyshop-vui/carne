@@ -1,3 +1,4 @@
+--mm:arc
 --threads:on
 --define:boogieNoCrashHandlers
 --define:features.nimcypher.nimsimd

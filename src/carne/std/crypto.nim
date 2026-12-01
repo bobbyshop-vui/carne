@@ -43,9 +43,15 @@ import pkg/nimcypher/algos/bigint_ext
 
 import ../bridge
 
+const hexDigitsLower = "0123456789abcdef"
+
 proc hexOut(data: openArray[byte]): string =
-  ## nimcypher hex is uppercase; the JS side is lowercase.
-  toHex(data).toLowerAscii()
+  ## Lowercase hex, single alloc. (nimcypher's toHex is uppercase and
+  ## allocates per byte, plus toLowerAscii would copy again.)
+  result = newString(data.len * 2)
+  for i, b in data:
+    result[2 * i] = hexDigitsLower[b shr 4]
+    result[2 * i + 1] = hexDigitsLower[b and 0xF]
 
 proc parseBytes(s, field: string): seq[byte] =
   ## Variable-length hex -> bytes. Raises ValueError with context.
@@ -130,7 +136,7 @@ proc doHmacSha256(ctx: JSContextRef; keyHex, text: string;
   const name = "hash.hmacSha256hex"
   try:
     let key = parseBytes(keyHex, "key")
-    toJS(ctx, hexOut(sha256Hmac(key, toBytes(text))))
+    toJS(ctx, hexOut(sha256Hmac(key, toOpenArrayByte(text, 0, text.high))))
   except CatchableError as e:
     cryptoErr(ctx, docBlock, name, e.msg, exception)
     nil
@@ -751,29 +757,53 @@ init proc(module: Module) =
   let ecdsaNs = newObject(module.ctx)
   let rsaNs = newObject(module.ctx)
 
-  ctx.registerFn hashSha256(text: string):
-    ## hash.sha256hex(text) -> hex digest
-    return doSha256(ctx, text, docBlock, exception)
+  ctx.registerFn hashSha256(data: JSValueRef):
+    ## hash.sha256hex(data) -> hex digest (data: string or Uint8Array)
+    var bytes = ""
+    if not readBytesParam(ctx, data, "hash.sha256hex", "data", docBlock,
+        exception, bytes):
+      return nil
+    return doSha256(ctx, bytes, docBlock, exception)
 
-  ctx.registerFn hashMd5(text: string):
-    ## hash.md5(text) -> hex digest (legacy interop only, do not use for security)
-    return doMd5(ctx, text, docBlock, exception)
+  ctx.registerFn hashMd5(data: JSValueRef):
+    ## hash.md5(data) -> hex digest (legacy interop only, do not use for security; data: string or Uint8Array)
+    var bytes = ""
+    if not readBytesParam(ctx, data, "hash.md5", "data", docBlock,
+        exception, bytes):
+      return nil
+    return doMd5(ctx, bytes, docBlock, exception)
 
-  ctx.registerFn hashSha384(text: string):
-    ## hash.sha384hex(text) -> hex digest
-    return doSha384(ctx, text, docBlock, exception)
+  ctx.registerFn hashSha384(data: JSValueRef):
+    ## hash.sha384hex(data) -> hex digest (data: string or Uint8Array)
+    var bytes = ""
+    if not readBytesParam(ctx, data, "hash.sha384hex", "data", docBlock,
+        exception, bytes):
+      return nil
+    return doSha384(ctx, bytes, docBlock, exception)
 
-  ctx.registerFn hashSha512(text: string):
-    ## hash.sha512hex(text) -> hex digest
-    return doSha512(ctx, text, docBlock, exception)
+  ctx.registerFn hashSha512(data: JSValueRef):
+    ## hash.sha512hex(data) -> hex digest (data: string or Uint8Array)
+    var bytes = ""
+    if not readBytesParam(ctx, data, "hash.sha512hex", "data", docBlock,
+        exception, bytes):
+      return nil
+    return doSha512(ctx, bytes, docBlock, exception)
 
-  ctx.registerFn hashBlake2b(text: string, size: default(int64, Blake2bDefaultDigestSize)):
-    ## hash.blake2bhex(text[, size]) -> hex digest (size 1..64, default 32)
-    return doBlake2b(ctx, text, size, docBlock, exception)
+  ctx.registerFn hashBlake2b(data: JSValueRef, size: default(int64, Blake2bDefaultDigestSize)):
+    ## hash.blake2bhex(data[, size]) -> hex digest (size 1..64, default 32; data: string or Uint8Array)
+    var bytes = ""
+    if not readBytesParam(ctx, data, "hash.blake2bhex", "data", docBlock,
+        exception, bytes):
+      return nil
+    return doBlake2b(ctx, bytes, size, docBlock, exception)
 
-  ctx.registerFn hashHmacSha256(keyHex: string, text: string):
-    ## hash.hmacSha256hex(keyHex, text) -> hex mac
-    return doHmacSha256(ctx, keyHex, text, docBlock, exception)
+  ctx.registerFn hashHmacSha256(keyHex: string, data: JSValueRef):
+    ## hash.hmacSha256hex(keyHex, data) -> hex mac (data: string or Uint8Array)
+    var bytes = ""
+    if not readBytesParam(ctx, data, "hash.hmacSha256hex", "data",
+        docBlock, exception, bytes):
+      return nil
+    return doHmacSha256(ctx, keyHex, bytes, docBlock, exception)
 
   ctx.registerFn aeadSeal(text: string, keyHex: string):
     ## aead.seal(text, keyHex) -> {nonce, mac, cipher}

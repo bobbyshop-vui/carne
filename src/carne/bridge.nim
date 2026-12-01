@@ -1294,6 +1294,21 @@ proc stringParam*(ctx: JSContextRef; v: NimValue; fname, pname,
       docBlock, exception)
     false
 
+proc stringArgDirect*(ctx: JSContextRef; v: JSValueRef;
+    val: var string): bool =
+  ## Direct JS string -> Nim string (one copy, no NimValue snapshot).
+  ## Caller guarantees `JSValueGetType(v) == kJSTypeString`. Same value
+  ## the snapshot path would produce, minus the intermediate copy.
+  ## False (no throw; caller chains the snapshot fallback) only when the
+  ## engine refuses the conversion, which string values never trigger.
+  var ex: JSValueRef = nil
+  let s = JSValueToStringCopy(ctx, v, addr ex)
+  if s == nil or ex != nil:
+    return false
+  defer: JSStringRelease(s)
+  val = $s
+  true
+
 proc intParam*(ctx: JSContextRef; v: NimValue; fname, pname,
     docBlock: string; exception: ptr JSValueRef;
     val: var int64): bool =
@@ -1586,7 +1601,28 @@ proc emitCheckedAssign(body: NimNode; b: FnBindings; spec: ParamSpec;
     fname: string; idx: int; docBlock, prefix: string) =
   ## Snapshot + kind check assigning the visible binding. Used for
   ## required params directly and for optional params inside the
-  ## presence guard.
+  ## presence guard. `string` params take a direct fast path (one copy,
+  ## no NimValue snapshot) with the snapshot path as fallback, so type
+  ## errors stay byte-identical.
+  if spec.kind == jakString:
+    let argAt = nnkBracketExpr.newTree(b.argsSym, newLit(idx))
+    let isStr = nnkInfix.newTree(newIdentNode("=="),
+      newCall("JSValueGetType", b.ctxSym, copy(argAt)),
+      newIdentNode("kJSTypeString"))
+    let directOk = newCall("stringArgDirect", b.ctxSym, copy(argAt),
+      newIdentNode(spec.name))
+    let cond = nnkInfix.newTree(newIdentNode("and"), isStr, directOk)
+    let fallback = newStmtList()
+    let snap = genSym(nskVar, "snap")
+    emitSnapshot(fallback, b, fname, idx, prefix, snap)
+    fallback.add(guardNot(newCall("stringParam", b.ctxSym, snap,
+      newStrLitNode(fname), newStrLitNode(spec.name),
+      newStrLitNode(docBlock), b.exSym, newIdentNode(spec.name))))
+    body.add(nnkIfStmt.newTree(
+      nnkElifBranch.newTree(cond,
+        nnkDiscardStmt.newTree(newEmptyNode())),
+      nnkElse.newTree(fallback)))
+    return
   let snap = genSym(nskVar, "snap")
   emitSnapshot(body, b, fname, idx, prefix, snap)
   body.add(guardNot(newCall(checkedHelperFor(spec.kind), b.ctxSym, snap,

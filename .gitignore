@@ -17,3 +17,7 @@ plans
 nimble.develop
 nimble.paths
 nimbledeps
+
+# bench npm fallbacks (installed via bench/runtimes `npm install`)
+bench/runtimes/node_modules/
+bench/runtimes/package-lock.json
