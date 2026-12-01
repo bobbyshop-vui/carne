@@ -1713,6 +1713,10 @@ proc buildCallbackFn*(fname: string; ctxName: string;
           newIdentNode("UncheckedArray"), newIdentNode("JSValueRef"))),
       b.argvSym)))
   body.add(newLetStmt(newIdentNode("docBlock"), newStrLitNode(docBlock)))
+  # Provided for bodies that report JSDoc-first errors; most never
+  # touch it, so mark it used to keep generated code hint-clean.
+  body[^1][0][0] = nnkPragmaExpr.newTree(newIdentNode("docBlock"),
+    nnkPragma.newTree(newIdentNode("used")))
   if hasRest:
     body.add(guardNot(newCall("checkArityMin", b.argcSym, newLit(minArity),
       newStrLitNode(fname), b.ctxSym, b.exSym,
