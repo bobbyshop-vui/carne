@@ -34,7 +34,7 @@ const stdJsPath* = "src/carne/std/js"
 
 const stdManifestFile* = "manifest.json"
 
-const stdKnownJs*: array[5, string] = ["colors", "str", "test", "db", "url"]
+const stdKnownJs*: array[6, string] = ["colors", "str", "test", "db", "url", "bson"]
   ## Well-known JS modules. Hint quality on fresh installs only; the
   ## fetched manifest is authoritative once present.
 
